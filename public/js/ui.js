@@ -110,11 +110,9 @@ export function readableTextColor(hex) {
 const NEW_TAG_STYLE = { color: '#e5e7eb', text_color: '#1f2933' };
 
 // Tag editor for a task: the chosen tags, a box to type a new one, and
-// clickable suggestions. `suggestions` is { project: [tag] }: the tags the
-// project already has.
+// clickable suggestions. `known` is the list of tags the project already has.
 // Returns { el, values() } where values() is the list of tag names.
-export function tagPicker(selectedTags, suggestions) {
-  const known = suggestions.project;
+export function tagPicker(selectedTags, known) {
   const styleOf = (name) => known.find((tag) => tag.name.toLowerCase() === name.toLowerCase()) || NEW_TAG_STYLE;
   const selected = selectedTags.map((tag) => tag.name);
   const has = (name) => selected.some((n) => n.toLowerCase() === name.toLowerCase());
@@ -148,7 +146,7 @@ export function tagPicker(selectedTags, suggestions) {
       button.addEventListener('click', () => add(tag.name));
       return button;
     });
-    const suggested = offer(suggestions.project);
+    const suggested = offer(known);
     append(clear(suggestedEl), suggested.length ? [h('span', { class: 'muted' }, 'Etiquetes suggerides:'), suggested] : null);
   }
 
@@ -224,7 +222,16 @@ export async function run(button, action) {
 
 const openModals = [];
 
-export function modal({ title, body, footer, wide = false, fit = false, onClose }) {
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const focusables = (el) => [...el.querySelectorAll(FOCUSABLE)].filter((node) => node.getClientRects().length > 0);
+
+// A dialog. Closing it from the keyboard (Escape), from its close button or by
+// clicking outside asks first when something typed in it would be lost:
+// `isDirty()` says so, and without it any edit made inside the dialog counts
+// (until `clean()` is called, after saving). `close()` itself never asks.
+// `returnFocus()` gives the element to focus afterwards when the one that had
+// the focus before is no longer on the page.
+export function modal({ title, body, footer, wide = false, fit = false, onClose, isDirty, returnFocus }) {
   const previousFocus = document.activeElement;
   const titleId = `modal-title-${Date.now()}-${openModals.length}`;
   const closeButton = h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': 'Tanca' }, icon('close'));
@@ -239,27 +246,53 @@ export function modal({ title, body, footer, wide = false, fit = false, onClose 
     footer ? footerEl : null
   );
   const overlay = h('div', { class: 'overlay' }, dialog);
+  let edited = false;
+  let asking = false;
+  dialog.addEventListener('input', () => { edited = true; });
 
   const handle = {
+    el: dialog,
     body: bodyEl,
     footer: footerEl,
     setTitle(text) {
       titleEl.textContent = text;
     },
+    // Nothing typed here is waiting to be saved any more.
+    clean() {
+      edited = false;
+    },
+    isDirty: () => (isDirty ? isDirty() : edited),
     close() {
       const index = openModals.indexOf(handle);
       if (index === -1) return;
       openModals.splice(index, 1);
       overlay.remove();
       if (openModals.length === 0) document.body.style.removeProperty('overflow');
-      if (previousFocus && previousFocus.focus) previousFocus.focus();
+      const target = previousFocus && previousFocus.isConnected ? previousFocus : returnFocus && returnFocus();
+      if (target && target.focus) target.focus();
       if (onClose) onClose();
+    },
+    // Closing asked for by the person, not by the code.
+    async requestClose() {
+      if (asking) return;
+      if (handle.isDirty()) {
+        asking = true;
+        const discard = await confirmDialog({
+          title: 'Vols descartar els canvis?',
+          message: 'Hi ha text sense desar. Si tanques, es perdrà.',
+          confirmLabel: 'Descarta',
+          danger: true,
+        });
+        asking = false;
+        if (!discard) return;
+      }
+      handle.close();
     },
   };
 
-  closeButton.addEventListener('click', handle.close);
+  closeButton.addEventListener('click', handle.requestClose);
   overlay.addEventListener('mousedown', (event) => {
-    if (event.target === overlay) handle.close();
+    if (event.target === overlay) handle.requestClose();
   });
   document.body.append(overlay);
   document.body.style.setProperty('overflow', 'hidden');
@@ -270,12 +303,33 @@ export function modal({ title, body, footer, wide = false, fit = false, onClose 
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && openModals.length > 0) openModals[openModals.length - 1].close();
+  if (openModals.length === 0) return;
+  const top = openModals[openModals.length - 1];
+  if (event.key === 'Escape') top.requestClose();
+  if (event.key !== 'Tab') return;
+  // The focus stays inside the dialog on top.
+  const items = focusables(top.el);
+  const first = items[0] || top.el;
+  const last = items[items.length - 1] || top.el;
+  const current = document.activeElement;
+  if (!top.el.contains(current)) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && (current === first || current === top.el)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && current === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 export function closeAllModals() {
   while (openModals.length > 0) openModals[openModals.length - 1].close();
 }
+
+// Whether closing the page now would lose something typed in a dialog.
+export const hasUnsavedWork = () => openModals.some((dialog) => dialog.isDirty());
 
 export function confirmDialog({ title, message, confirmLabel = 'Confirma', danger = false }) {
   return new Promise((resolve) => {
@@ -288,7 +342,8 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirma', dange
       result = true;
       dialog.close();
     });
-    confirm.focus();
+    // Enter must never destroy anything by itself.
+    (danger ? cancel : confirm).focus();
   });
 }
 
@@ -316,7 +371,7 @@ export function promptDialog({ title, label, hint, confirmLabel = 'Desa', multil
       h('div', { class: 'field' }, h('label', { for: 'prompt-input' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null),
       h('div', { class: 'card-actions' }, confirm, cancel)
     );
-    const dialog = modal({ title, body: form, onClose: () => resolve(result) });
+    const dialog = modal({ title, body: form, onClose: () => resolve(result), isDirty: () => false });
     cancel.addEventListener('click', dialog.close);
   });
 }

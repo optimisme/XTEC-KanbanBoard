@@ -77,12 +77,15 @@ function leave(ws) {
 
 async function subscribe(ws, groupId) {
   leave(ws);
+  // Two requests in a row: only the last one counts, whichever is answered first.
+  const request = (ws.state.subscribing = (ws.state.subscribing || 0) + 1);
   let access;
   try {
     access = await groupAccess(db, ws.state.account, groupId);
   } catch {
-    return send(ws, { type: 'denied', group_id: groupId });
+    return request === ws.state.subscribing ? send(ws, { type: 'denied', group_id: groupId }) : undefined;
   }
+  if (request !== ws.state.subscribing || ws.readyState !== ws.OPEN) return undefined;
   ws.state.room = { groupId, projectId: access.project.id };
   send(ws, { type: 'subscribed', group_id: groupId, people: presence(groupId), drags: drags(groupId, ws) });
   return broadcast(groupId, { type: 'presence', people: presence(groupId) }, ws);

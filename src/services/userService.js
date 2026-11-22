@@ -3,11 +3,15 @@ import { db } from '../db/pool.js';
 import * as userRepo from '../repositories/userRepository.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { hashPassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, verifyPassword } from '../utils/passwords.js';
+import { HttpError } from '../utils/errors.js';
+import { createThrottle } from '../utils/throttle.js';
 import * as v from '../validators/index.js';
 import { isLocalAdmin } from './authService.js';
 
 const ROLES = ['admin', 'teacher', 'student'];
 const STATUSES = ['pending', 'active', 'rejected', 'disabled'];
+const MAX_CURRENT_PASSWORD_FAILURES = 5;
+const currentPasswordFailures = createThrottle({ windowMs: 15 * 60 * 1000 });
 
 function present(user) {
   return {
@@ -93,6 +97,14 @@ export async function update(actor, userId, body) {
       // Prevents an administrator from locking themselves out.
       throw conflict('No pots canviar el teu propi rol ni estat.');
     }
+    // A student's place in a group carries tasks and badges with it, so it is
+    // never left behind under another role: the groups are sorted out first.
+    if (fields.role && fields.role !== user.role && user.role === 'student') {
+      const groups = await userRepo.groupCount(t, userId);
+      if (groups > 0) {
+        throw conflict(`${user.name} pertany a ${groups === 1 ? 'un grup' : `${groups} grups`}. Treu-lo dels grups abans de canviar-li el rol.`);
+      }
+    }
     await userRepo.update(t, userId, fields);
     return present(await userRepo.findById(t, userId));
   });
@@ -116,10 +128,16 @@ export async function setOwnPassword(actor, body, sessionId) {
   }
   if (body.new_password.length > MAX_PASSWORD_LENGTH) throw badRequest('La contrasenya és massa llarga.');
   if (actor.password_hash) {
+    // Somebody sitting at an open session must not be able to guess it.
+    if (currentPasswordFailures.isLocked(actor.id, MAX_CURRENT_PASSWORD_FAILURES)) {
+      throw new HttpError(429, 'too_many_attempts', "Massa intents fallits. Torna-ho a provar d'aquí a uns minuts.");
+    }
+    currentPasswordFailures.count(actor.id);
     const current = typeof body.current_password === 'string' ? body.current_password : '';
     if (!(await verifyPassword(current, actor.password_hash))) {
       throw forbidden('La contrasenya actual no és correcta.');
     }
+    currentPasswordFailures.clear(actor.id);
   }
   await userRepo.setPasswordHash(db, actor.id, await hashPassword(body.new_password));
   await userRepo.deleteSessions(db, actor.id, sessionId);

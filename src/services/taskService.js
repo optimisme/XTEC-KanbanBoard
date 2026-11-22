@@ -9,7 +9,7 @@ import * as v from '../validators/index.js';
 import { assertWritable, managerAccess, projectAccess } from './accessService.js';
 import { resolveNames } from './tagService.js';
 
-export function presentTask(task, tags, { html = false } = {}) {
+function presentTask(task, tags, { html = false } = {}) {
   return {
     id: task.id,
     project_id: task.project_id,

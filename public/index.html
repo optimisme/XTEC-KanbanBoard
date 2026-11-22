@@ -6,6 +6,19 @@
     <title>Kanban educatiu</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/css/styles.css" />
+    <!-- Every module is asked for at once, not one level of imports at a time. -->
+    <link rel="modulepreload" href="/js/api.js" />
+    <link rel="modulepreload" href="/js/realtime.js" />
+    <link rel="modulepreload" href="/js/ui.js" />
+    <link rel="modulepreload" href="/js/people.js" />
+    <link rel="modulepreload" href="/js/views/admin.js" />
+    <link rel="modulepreload" href="/js/views/board.js" />
+    <link rel="modulepreload" href="/js/views/project.js" />
+    <link rel="modulepreload" href="/js/views/projects.js" />
+    <link rel="modulepreload" href="/js/views/ranking.js" />
+    <link rel="modulepreload" href="/js/views/supervision.js" />
+    <link rel="modulepreload" href="/js/views/taskEditor.js" />
+    <link rel="modulepreload" href="/js/views/taskModal.js" />
   </head>
   <body>
     <a class="skip-link" href="#main">Ves al contingut</a>

@@ -16,7 +16,7 @@ const DESCRIPTION_HEADING = /^###\s+(?:description|descripció|descripcio)\s*$/i
 
 // Parses the import format: every "## " heading starts a task, in document
 // order. Lines inside fenced code blocks are never treated as structure.
-export function parseTasksMarkdown(markdown) {
+function parseTasksMarkdown(markdown) {
   const tasks = [];
   let current = null;
   let inFence = false;

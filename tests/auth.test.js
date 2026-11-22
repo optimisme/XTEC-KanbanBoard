@@ -53,6 +53,8 @@ test('identity claims: Google requires a verified email and an allowed hosted do
   assert.equal(identityFromClaims(claims).emailVerified, true);
   assert.equal(identityFromClaims({ ...claims, email_verified: false }).emailVerified, false);
   assert.equal(identityFromClaims({ ...claims, hd: 'other.org' }).emailVerified, false);
+  // A personal Google account registered with an institutional address.
+  assert.equal(identityFromClaims({ ...claims, hd: undefined }).emailVerified, false);
 });
 
 test('2. pending users cannot access project data', async () => {

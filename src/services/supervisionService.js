@@ -22,9 +22,11 @@ export async function matrix(user, projectId, query) {
     tagRepo.listForProject(db, projectId),
   ]);
   const taskTags = await tagRepo.mapForTasks(db, allTasks.map((t) => t.id));
-  const tasks = allTasks.filter(
-    (task) => tagId === null || taskTags.get(task.id).some((tag) => tag.id === tagId)
-  );
+  // A task keeps its number in the project's global order (the one its card
+  // shows on every board) also when the matrix is filtered by tag.
+  const tasks = allTasks
+    .map((task, index) => ({ ...task, position: index + 1 }))
+    .filter((task) => tagId === null || taskTags.get(task.id).some((tag) => tag.id === tagId));
 
   const byGroup = new Map(groups.map((g) => [g.id, {}]));
   for (const cell of cells) {
@@ -38,9 +40,9 @@ export async function matrix(user, projectId, query) {
   return {
     project: { id: project.id, name: project.name, status: project.status },
     tags,
-    tasks: tasks.map((task, index) => ({
+    tasks: tasks.map((task) => ({
       id: task.id,
-      position: index + 1,
+      position: task.position,
       title: task.title,
       tags: taskTags.get(task.id),
     })),
@@ -187,10 +189,11 @@ export async function ranking(user, projectId) {
   };
 }
 
-// Blocked tasks across the caller's projects (all projects for admins).
+// Blocked tasks across the projects of the teacher who asks. It is a
+// teacher's page: administrators oversee accounts and projects, not tasks.
 export async function blocked(user) {
-  if (user.role === 'student') throw forbidden();
-  return supervisionRepo.blockedTasks(db, user.role === 'admin' ? null : user.id);
+  if (user.role !== 'teacher') throw forbidden();
+  return supervisionRepo.blockedTasks(db, user.id);
 }
 
 // Everything a student actually did in a project. Responsibility and

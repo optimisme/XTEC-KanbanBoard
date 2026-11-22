@@ -82,8 +82,10 @@ export async function setStatus(db, id, status) {
 
 export function teachers(db, projectId) {
   return db.query(
+    // An account that is no longer a teacher has no access through this list
+    // (see accessService), so it is not shown as one either.
     `SELECT u.id, u.name, u.email
-       FROM project_teachers pt JOIN users u ON u.id = pt.user_id
+       FROM project_teachers pt JOIN users u ON u.id = pt.user_id AND u.role = 'teacher'
       WHERE pt.project_id = ? ORDER BY u.name ASC`,
     [projectId]
   );

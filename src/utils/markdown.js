@@ -28,9 +28,37 @@ const sanitizeOptions = {
   },
 };
 
+// The same descriptions are asked for again and again (a task is read after
+// every comment or change of state), and rendering plus sanitizing is the
+// most expensive thing a read does. So the last results are kept, by text:
+// the same Markdown always gives the same HTML, and nothing has to be told
+// when a description changes. The size is bounded by the amount of text kept.
+const CACHE_MAX_CHARS = 4 * 1024 * 1024;
+const cache = new Map();
+let cachedChars = 0;
+
 // Renders Markdown to HTML that is safe to inject into the page.
 export function renderMarkdown(markdown) {
   if (!markdown) return '';
-  const html = marked.parse(String(markdown), { gfm: true, async: false });
-  return sanitizeHtml(html, sanitizeOptions);
+  const source = String(markdown);
+  const known = cache.get(source);
+  if (known !== undefined) {
+    // Used again: it becomes the most recent one.
+    cache.delete(source);
+    cache.set(source, known);
+    return known;
+  }
+  const html = sanitizeHtml(marked.parse(source, { gfm: true, async: false }), sanitizeOptions);
+  const size = source.length + html.length;
+  if (size <= CACHE_MAX_CHARS / 8) {
+    cache.set(source, html);
+    cachedChars += size;
+    // A Map lists its keys in the order they were added: the oldest go first.
+    for (const [key, value] of cache) {
+      if (cachedChars <= CACHE_MAX_CHARS) break;
+      cache.delete(key);
+      cachedChars -= key.length + value.length;
+    }
+  }
+  return html;
 }

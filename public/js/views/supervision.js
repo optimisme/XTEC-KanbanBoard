@@ -5,9 +5,10 @@ import { followProjects } from '../realtime.js';
 import { append, clear, formatDateTime, formatDuration, groupLabel, h, secondsSince, showError, statusBadge } from '../ui.js';
 import { historyItem, openTaskModal } from './taskModal.js';
 
-export async function renderBlocked(view) {
+export async function renderBlocked(view, params, ctx) {
   const holder = h('div', {});
   let tasks = [];
+  let durations = []; // [cell, blocked_at] of every row on screen
 
   async function load() {
     tasks = await api.get('/api/blocked-tasks');
@@ -15,6 +16,7 @@ export async function renderBlocked(view) {
   }
 
   function draw() {
+    durations = [];
     if (tasks.length === 0) {
       append(clear(holder), h('div', { class: 'empty' }, 'No hi ha cap tasca bloquejada als teus projectes.'));
       return;
@@ -23,19 +25,23 @@ export async function renderBlocked(view) {
       h('thead', {}, h('tr', {},
         h('th', {}, 'Projecte'), h('th', {}, 'Grup'), h('th', {}, 'Tasca'), h('th', {}, 'Responsable'),
         h('th', {}, 'Motiu del bloqueig'), h('th', {}, 'Temps bloquejada'), h('th', {}, 'Bloquejada el'), h('th', {}, ''))),
-      h('tbody', {}, tasks.map((t) => h('tr', {},
-        h('td', {}, h('a', { href: `#/projects/${t.project_id}` }, t.project_name)),
-        h('td', {}, h('a', { href: `#/groups/${t.group_id}` }, groupLabel(t.group_number, t.group_name))),
-        h('td', {}, t.title),
-        h('td', {}, t.responsible_name || h('span', { class: 'muted' }, 'Sense responsable')),
-        h('td', { style: { 'max-width': '320px', 'overflow-wrap': 'anywhere' } }, t.reason),
-        h('td', { class: 'num' }, formatDuration(secondsSince(t.blocked_at))),
-        h('td', { class: 'muted' }, formatDateTime(t.blocked_at)),
-        h('td', { class: 'actions' },
-          h('button', {
-            class: 'btn small', type: 'button',
-            onClick: () => openTaskModal(t.group_task_id, { readOnly: true }).catch(showError),
-          }, 'Obre'))))))));
+      h('tbody', {}, tasks.map((t) => {
+        const duration = h('td', { class: 'num' }, formatDuration(secondsSince(t.blocked_at)));
+        durations.push([duration, t.blocked_at]);
+        return h('tr', {},
+          h('td', {}, h('a', { href: `#/projects/${t.project_id}` }, t.project_name)),
+          h('td', {}, h('a', { href: `#/groups/${t.group_id}` }, groupLabel(t.group_number, t.group_name))),
+          h('td', {}, t.title),
+          h('td', {}, t.responsible_name || h('span', { class: 'muted' }, 'Sense responsable')),
+          h('td', { style: { 'max-width': '320px', 'overflow-wrap': 'anywhere' } }, t.reason),
+          duration,
+          h('td', { class: 'muted' }, formatDateTime(t.blocked_at)),
+          h('td', { class: 'actions' },
+            h('button', {
+              class: 'btn small', type: 'button',
+              onClick: () => openTaskModal(t.group_task_id, { readOnly: true }).catch(showError),
+            }, 'Obre')));
+      })))));
   }
 
   append(view, 
@@ -45,18 +51,18 @@ export async function renderBlocked(view) {
         h('p', { class: 'muted' }, 'Tasques bloquejades ara mateix als projectes actius que supervises.'))),
     holder
   );
-  await load();
+  const [, projects] = await Promise.all([load(), api.get('/api/projects')]);
 
   // Real time: a task blocked or unblocked in any supervised project shows up
   // or goes away by itself.
-  const projects = await api.get('/api/projects');
   followProjects(holder, projects.filter((p) => p.status === 'active').map((p) => p.id), load);
 
-  // Blocking durations keep growing while the page is open.
+  // Blocking durations keep growing while the page is open: only those
+  // cells are written again.
   const timer = setInterval(() => {
-    if (!holder.isConnected) return clearInterval(timer);
-    return draw();
+    for (const [cell, since] of durations) cell.textContent = formatDuration(secondsSince(since));
   }, 30000);
+  ctx.onLeave(() => clearInterval(timer));
 }
 
 const taskLink = (row) => h('a', { href: `#/groups/${row.group_id}/task/${row.group_task_id}` }, row.title);

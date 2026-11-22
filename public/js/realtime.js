@@ -31,7 +31,7 @@ export function closeChannel() {
 }
 
 // Draws the current page again, through the router.
-export const rerenderPage = () => window.dispatchEvent(new Event('hashchange'));
+const rerenderPage = () => window.dispatchEvent(new Event('hashchange'));
 
 // hello: the message that says what to follow. handlers: onChange(message),
 // onPeople(people), onDrag({ user, task_id, status }), onDragEnd(userId),

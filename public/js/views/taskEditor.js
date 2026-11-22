@@ -5,15 +5,15 @@ import { append, clear, field, formatDateTime, h, modal, run, showError, tagChip
 
 // Create (taskId omitted) or edit a shared task definition.
 export async function openTaskEditor({ projectId, taskId = null, onSaved }) {
-  const [suggestions, task] = await Promise.all([
-    api.get(`/api/projects/${projectId}/tags/suggestions`),
+  const [known, task] = await Promise.all([
+    api.get(`/api/projects/${projectId}/tags`),
     taskId ? api.get(`/api/tasks/${taskId}`) : null,
   ]);
 
   const title = h('input', { type: 'text', maxlength: '200', required: true, value: task ? task.title : '' });
   const description = h('textarea', { class: 'code', rows: '14' });
   description.value = task ? task.description : '';
-  const tags = tagPicker(task ? task.tags : [], suggestions);
+  const tags = tagPicker(task ? task.tags : [], known);
   const save = h('button', { class: 'btn primary', type: 'submit' }, task ? 'Desa els canvis' : 'Crea la tasca');
 
   const form = h(
@@ -52,7 +52,7 @@ export async function openTaskEditor({ projectId, taskId = null, onSaved }) {
   const dialog = modal({ title: task ? 'Edita la tasca compartida' : 'Nova tasca compartida', body: form, wide: true, fit: true });
 }
 
-export async function openVersions(taskId) {
+async function openVersions(taskId) {
   const versions = await api.get(`/api/tasks/${taskId}/versions`);
   const body = h('div', { class: 'tab-scroll', tabindex: '0' }, versions.map((v) =>
     h('details', { class: 'box', open: v.current },
@@ -67,8 +67,9 @@ export async function openVersions(taskId) {
   modal({ title: 'Historial de versions', body, wide: true, fit: true });
 }
 
-// Read-only view of a shared definition, with management actions for staff.
-export async function openDefinition(taskId, { canManage, writable, onChanged }) {
+// Read-only view of a shared definition, with its management actions (only
+// staff open it).
+export async function openDefinition(taskId, { writable, onChanged }) {
   const task = await api.get(`/api/tasks/${taskId}`);
   const body = h('div', { class: 'tab-scroll', tabindex: '0' },
     h('div', { class: 'detail-meta' },
@@ -77,17 +78,15 @@ export async function openDefinition(taskId, { canManage, writable, onChanged })
     h('h3', { class: 'section-title' }, 'Descripció'),
     task.description_html ? h('div', { class: 'box markdown', html: task.description_html }) : h('p', { class: 'muted' }, 'Sense descripció.'));
 
-  const footer = canManage
-    ? [
-        h('button', { class: 'btn', type: 'button', onClick: () => openVersions(task.id) }, 'Historial de versions'),
-        writable
-          ? h('button', {
-              class: 'btn primary', type: 'button',
-              onClick: () => { dialog.close(); openTaskEditor({ projectId: task.project_id, taskId: task.id, onSaved: onChanged }); },
-            }, 'Edita')
-          : null,
-      ]
-    : null;
+  const footer = [
+    h('button', { class: 'btn', type: 'button', onClick: () => openVersions(task.id).catch(showError) }, 'Historial de versions'),
+    writable
+      ? h('button', {
+          class: 'btn primary', type: 'button',
+          onClick: () => { dialog.close(); openTaskEditor({ projectId: task.project_id, taskId: task.id, onSaved: onChanged }).catch(showError); },
+        }, 'Edita')
+      : null,
+  ];
   const dialog = modal({ title: task.title, body, footer, wide: true, fit: true });
 }
 
@@ -95,24 +94,36 @@ export async function openDefinition(taskId, { canManage, writable, onChanged })
 export function openImport({ project, onDone }) {
   const text = h('textarea', { class: 'code', rows: '14', required: true, placeholder: '## Crear el repositori\n\n**Tags:** Programació, Bases de dades\n\nDescripció de la tasca, en Markdown.\n\n---\n\n## Presentar el projecte\n\nUna tasca sense etiquetes.' });
   const file = h('input', { type: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', 'aria-label': 'Fitxer Markdown' });
-  file.addEventListener('change', async () => {
-    if (file.files[0]) text.value = await file.files[0].text();
-  });
   const previewBox = h('div', {});
   const previewButton = h('button', { class: 'btn', type: 'button' }, 'Previsualitza');
   const importButton = h('button', { class: 'btn primary', type: 'button', disabled: true }, 'Importa les tasques');
 
-  // Any edit invalidates the last preview.
-  text.addEventListener('input', () => {
+  // Any edit invalidates the last preview, and so does loading a file.
+  // An answer to a preview asked for before the change is not shown either.
+  let edition = 0;
+  const invalidate = () => {
+    edition += 1;
     importButton.disabled = true;
     clear(previewBox);
+  };
+  text.addEventListener('input', invalidate);
+  file.addEventListener('change', async () => {
+    if (!file.files[0]) return;
+    try {
+      text.value = await file.files[0].text();
+      invalidate();
+    } catch {
+      showError(new Error("No s'ha pogut llegir el fitxer."));
+    }
   });
 
   const messages = (title, items, type) =>
     items.length ? h('div', { class: `notice ${type}`, role: type === 'error' ? 'alert' : null }, h('strong', {}, title), h('ul', {}, items.map((i) => h('li', {}, i)))) : null;
 
   previewButton.addEventListener('click', () => run(previewButton, async () => {
+    const asked = edition;
     const preview = await api.post(`/api/projects/${project.id}/import/preview`, { markdown: text.value });
+    if (asked !== edition) return;
     importButton.disabled = !preview.valid;
     append(clear(previewBox), 
       messages('Errors (cal corregir-los abans d\'importar)', preview.errors, 'error'),

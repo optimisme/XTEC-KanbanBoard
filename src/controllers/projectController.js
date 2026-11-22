@@ -67,10 +67,6 @@ export async function listTags(req, res) {
   res.json(await tagService.list(req.user, projectId(req)));
 }
 
-export async function tagSuggestions(req, res) {
-  res.json(await tagService.suggestions(req.user, projectId(req)));
-}
-
 export async function createTag(req, res) {
   res.status(201).json(await tagService.create(req.user, projectId(req), req.body));
 }

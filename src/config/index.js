@@ -113,6 +113,8 @@ const config = {
     name: required('DB_NAME'),
     user: required('DB_USER'),
     password: env.DB_PASSWORD || '',
+    // Connections kept open to MySQL (its own limit is 151 by default).
+    poolSize: integer('DB_POOL_SIZE', 25),
   },
   oidc,
   adminLogin,

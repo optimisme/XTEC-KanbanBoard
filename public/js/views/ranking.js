@@ -104,7 +104,7 @@ function groupCard(group, data) {
 }
 
 // The whole page content for a project, ready to be placed in a page.
-export async function rankingContent(projectId) {
+async function rankingContent(projectId) {
   const data = await api.get(`/api/projects/${projectId}/ranking`);
   const el = h('div', { class: 'ranking' });
   if (data.groups.length === 0) {

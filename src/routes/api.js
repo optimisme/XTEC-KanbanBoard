@@ -4,6 +4,7 @@ import * as auth from '../controllers/authController.js';
 import * as groupTasks from '../controllers/groupTaskController.js';
 import * as projects from '../controllers/projectController.js';
 import { requireActive, requireRole } from '../middleware/auth.js';
+import { csrfProtection } from '../middleware/csrf.js';
 import { notice, notifyBoards, quiet } from '../realtime/notify.js';
 
 const router = Router();
@@ -16,16 +17,19 @@ router.get('/session', auth.session);
 // Everything below requires an approved, active account. Project, group and
 // task permissions are then enforced inside the services.
 router.use(requireActive);
+router.use(csrfProtection);
 
-// Open boards are told about every successful change below.
+// Open boards are told about every successful change below. What a write
+// touches is read from its route parameters; a write without any says what
+// it is with notice(...) or quiet (tests/notify.test.js checks none is left out).
 notifyBoards(router);
 
-router.patch('/profile', admin.updateProfile);
-router.put('/profile/password', admin.setPassword);
+router.patch('/profile', notice('self'), admin.updateProfile);
+router.put('/profile/password', notice('self'), admin.setPassword);
 
 // Users
 router.get('/users', adminOnly, admin.listUsers);
-router.post('/users', adminOnly, admin.createUser);
+router.post('/users', quiet, adminOnly, admin.createUser);
 router.patch('/users/:id', adminOnly, admin.updateUser);
 router.delete('/users/:id/password', adminOnly, admin.clearPassword);
 router.delete('/users/:id', adminOnly, admin.deleteUser);
@@ -33,21 +37,20 @@ router.post('/users/:id/approve', adminOnly, admin.approveUser);
 router.post('/users/:id/reject', adminOnly, admin.rejectUser);
 
 // Used by teachers and administrators when adding people by email.
-router.post('/students/lookup', staffOnly, admin.lookupStudent);
-router.post('/teachers/lookup', staffOnly, admin.lookupTeacher);
+router.post('/students/lookup', quiet, staffOnly, admin.lookupStudent);
+router.post('/teachers/lookup', quiet, staffOnly, admin.lookupTeacher);
 router.get('/students/suggest', staffOnly, admin.suggestStudents);
 router.get('/teachers/suggest', staffOnly, admin.suggestTeachers);
 
 // Project tags
 router.get('/projects/:projectId/tags', projects.listTags);
-router.get('/projects/:projectId/tags/suggestions', projects.tagSuggestions);
 router.post('/projects/:projectId/tags', projects.createTag);
 router.put('/tags/:tagId', projects.updateTag);
 router.delete('/tags/:tagId', projects.deleteTag);
 
 // Projects
 router.get('/projects', projects.list);
-router.post('/projects', projects.create);
+router.post('/projects', quiet, projects.create);
 router.get('/projects/:projectId', projects.get);
 router.get('/projects/:projectId/description', projects.description);
 router.put('/projects/:projectId', projects.update);
@@ -88,7 +91,6 @@ router.post('/group-tasks/:groupTaskId/responsible', notice('people'), groupTask
 router.post('/group-tasks/:groupTaskId/collaborators', notice('people'), groupTasks.addCollaborator);
 router.delete('/group-tasks/:groupTaskId/collaborators/:userId', notice('people'), groupTasks.removeCollaborator);
 router.post('/group-tasks/:groupTaskId/comments', notice('comment'), groupTasks.addComment);
-router.get('/group-tasks/:groupTaskId/history', groupTasks.history);
 
 // Supervision
 router.get('/projects/:projectId/matrix', projects.matrix);

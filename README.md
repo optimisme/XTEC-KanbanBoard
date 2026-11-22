@@ -378,6 +378,7 @@ alguna cosa.
 | `APP_NAME` | Nom que es mostra al títol, la capçalera i la pantalla d'entrada |
 | `PORT`, `APP_URL` | Port d'escolta i URL pública |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Connexió a MySQL |
+| `DB_POOL_SIZE` | Connexions obertes amb MySQL (opcional, 25 per defecte) |
 | `OIDC_PROVIDER` | `google` o `microsoft` |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Client del proveïdor d'identitat |
 | `OIDC_CALLBACK_URL` | URI de redirecció registrada |
@@ -587,12 +588,12 @@ amb `GET /api/session`).
 |---|---|
 | Autenticació | `GET /auth/login`, `GET <ruta de retorn>`, `POST /auth/password-login`, `POST /auth/logout`, `GET /api/session` |
 | Usuaris | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `POST /api/users/:id/approve`, `POST /api/users/:id/reject`, `DELETE /api/users/:id/password`, `DELETE /api/users/:id`, `POST /api/students/lookup`, `POST /api/teachers/lookup`, `PATCH /api/profile`, `PUT /api/profile/password` |
-| Etiquetes | `GET/POST /api/projects/:id/tags`, `GET /api/projects/:id/tags/suggestions`, `PUT/DELETE /api/tags/:id` |
+| Etiquetes | `GET/POST /api/projects/:id/tags`, `PUT/DELETE /api/tags/:id` |
 | Projectes | `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`, `POST …/archive`, `POST …/unarchive`, `POST …/duplicate`, `PUT …/teachers`, `POST …/teachers`, `DELETE …/teachers/:userId` |
 | Grups | `POST /api/projects/:id/groups`, `PUT /api/groups/:id/students`, `DELETE /api/groups/:id`, `PUT /api/groups/:id/github`, `PUT /api/groups/:id/web`, `GET /api/groups/:id/board` |
 | Tasques compartides | `GET/POST /api/projects/:id/tasks`, `PUT /api/projects/:id/tasks/order`, `GET/PUT/DELETE /api/tasks/:id`, `GET /api/tasks/:id/versions` |
 | Importació | `GET /api/projects/:id/import/template`, `POST …/import/preview`, `POST …/import` |
-| Tasques de grup | `GET /api/group-tasks/:id`, `POST …/status`, `POST …/responsible`, `POST …/collaborators`, `DELETE …/collaborators/:userId`, `POST …/comments`, `GET …/history` |
+| Tasques de grup | `GET /api/group-tasks/:id`, `POST …/status`, `POST …/responsible`, `POST …/collaborators`, `DELETE …/collaborators/:userId`, `POST …/comments` |
 | Supervisió | `GET /api/projects/:id/matrix`, `GET /api/projects/:id/ranking`, `GET /api/blocked-tasks`, `GET /api/projects/:id/students/:userId/contributions` |
 
 ## Estructura del repositori

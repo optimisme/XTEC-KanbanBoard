@@ -248,6 +248,8 @@ test('supervision: progress matrix and student contributions', async () => {
 
   // Tag filter keeps the global order.
   const filtered = (await teacher.get(`/api/projects/${s.project.id}/matrix?tag_id=${s.tags.databases.id}`)).body;
+  // Filtered or not, a task keeps its number in the project's order.
+  assert.deepEqual(filtered.tasks.map((t) => [t.title, t.position]), [['Task B', 2], ['Task C', 3]]);
   assert.deepEqual(filtered.tasks.map((t) => t.title), ['Task B', 'Task C']);
 
   const contrib = (await teacher.get(`/api/projects/${s.project.id}/students/${s.users.s2.id}/contributions`)).body;
@@ -364,4 +366,14 @@ test('board cards carry their number in the project order, whatever their state'
   const after = (await student2.get(`/api/groups/${s.group0.id}/board`)).body;
   assert.equal(after.tasks.find((t) => t.task_id === s.tasks[2].id).position, 1);
   assert.equal(after.tasks.find((t) => t.task_id === s.tasks[0].id).position, 3);
+});
+
+test('a student in a group keeps the student role until the group lets go', async () => {
+  const inGroup = await s.admin.patch(`/api/users/${s.users.s2.id}`, { role: 'teacher' });
+  assert.equal(inGroup.status, 409);
+  assert.equal((await s.admin.patch(`/api/users/${s.users.s4.id}`, { role: 'teacher' })).status, 200);
+});
+
+test('blocked tasks are a page for teachers', async () => {
+  assert.equal((await s.admin.get('/api/blocked-tasks')).status, 403);
 });

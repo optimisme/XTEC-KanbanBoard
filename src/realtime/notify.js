@@ -11,6 +11,7 @@
 //   comment  a comment was added to it
 //   links    a group changed its GitHub or web address
 //   project  anything shared by the project (tasks, tags, groups, members)
+//   self     the person's own account (their name, their password)
 import { db } from '../db/pool.js';
 import * as groupRepo from '../repositories/groupRepository.js';
 import * as groupTaskRepo from '../repositories/groupTaskRepository.js';
@@ -23,9 +24,13 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 // Route markers. `notice(kind)` names the kind of change a route makes.
 // `quiet` is for a write that changes nothing anybody else is looking at (a
 // preview, a copy into a new project): nobody is told.
-export const notice = (kind) => (req, res, next) => {
-  req.noticeKind = kind;
-  next();
+export const notice = (kind) => {
+  const marker = (req, res, next) => {
+    req.noticeKind = kind;
+    next();
+  };
+  marker.noticeKind = kind;
+  return marker;
 };
 export const quiet = notice(null);
 
@@ -54,8 +59,7 @@ export function notifyBoards(router) {
   router.param('tagId', target(projectOf(tagRepo.findById)));
   router.param('groupTaskId', target(async (id) => {
     const row = await groupTaskRepo.findById(db, id);
-    const group = row ? await groupRepo.findById(db, row.group_id) : null;
-    return group ? { groupId: group.id, groupProjectId: group.project_id, taskId: id } : null;
+    return row ? { groupId: row.group_id, groupProjectId: row.project_id, taskId: id } : null;
   }));
   // /users/:id — the account itself changed.
   router.param('id', target(async (id) => ({ userId: id })));
@@ -63,8 +67,11 @@ export function notifyBoards(router) {
   router.use((req, res, next) => {
     if (!READ_METHODS.has(req.method)) {
       res.on('finish', () => {
+        if (res.statusCode >= 400 || req.noticeKind === null) return;
+        // Their sockets carry their name and follow their sessions.
+        if (req.noticeKind === 'self' && req.user) recheckUser(req.user.id).catch(() => {});
         const touched = req.realtime;
-        if (!touched || res.statusCode >= 400 || req.noticeKind === null) return;
+        if (!touched) return;
         // The tab that made the change has already redrawn itself.
         const origin = String(req.get('x-client-id') || '').slice(0, 40);
         const actor = req.user ? req.user.id : null;

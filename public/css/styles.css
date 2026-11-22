@@ -5,7 +5,7 @@
   --surface: #ffffff;
   --surface-muted: #f1f3f5;
   --border: #d5dae1;
-  --border-strong: #bcc3cd;
+  --border-strong: #868f9e;
   /* Header strips of tables: clearly darker than the page and the cards. */
   --strip: #dfe5ec;
   --strip-text: #3d4852;
@@ -19,11 +19,11 @@
   --focus: #2563eb;
 
   /* Status colors: always shown together with a text label and an icon. */
-  --pending: #6b7280;
+  --pending: #656c7a;
   --pending-bg: #f1f2f4;
   --in_progress: #2563eb;
   --in_progress-bg: #eaf1fe;
-  --blocked: #c2570c;
+  --blocked: #b4500b;
   --blocked-bg: #fff3e6;
   --completed: #15803d;
   --completed-bg: #e9f6ee;
@@ -127,6 +127,10 @@ small, .muted { color: var(--text-muted); }
 .userbox a:hover { text-decoration: underline; }
 
 .main { max-width: 1280px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
+/* Reached by the router after each navigation; it is not a control. */
+.main:focus { outline: none; }
+/* The same page is being read again: nothing on it is pressed twice. */
+.main[aria-busy='true'] { pointer-events: none; }
 .main.wide { max-width: none; }
 
 .page-header {
@@ -161,7 +165,7 @@ small, .muted { color: var(--text-muted); }
 .btn svg, .icon { width: 16px; height: 16px; flex: none; }
 
 label { display: block; font-size: 0.88rem; font-weight: 500; margin-bottom: 4px; }
-input[type='text'], input[type='url'], input[type='email'], input[type='search'], input[type='password'], select, textarea {
+input[type='text'], input[type='email'], input[type='search'], input[type='password'], select, textarea {
   width: 100%; padding: 8px 10px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--text); font: inherit;
@@ -196,7 +200,7 @@ button.chip.suggestion:hover { opacity: 1; }
 .tag-row input[type='text'] { max-width: 220px; }
 .suggestion-list { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); max-height: 220px; overflow-y: auto; }
 .suggestion-list button { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; width: 100%; padding: 7px 8px; border: 0; border-radius: 4px; background: none; font: inherit; text-align: left; cursor: pointer; }
-.suggestion-list button:hover, .suggestion-list button:focus-visible { background: var(--surface-muted); }
+.suggestion-list button:hover, .suggestion-list button:focus-visible, .suggestion-list button[aria-selected='true'] { background: var(--surface-muted); }
 .suggestion-list strong { font-weight: 600; }
 /* No fixed height: a list that scrolled inside itself hid its last rows,
    because the scrollbar is invisible on many systems. */
@@ -378,6 +382,10 @@ td.actions .btn + .btn { margin-left: 6px; }
 .task-footer svg { width: 14px; height: 14px; }
 .task-move { margin-top: 8px; }
 .task-move select { padding: 4px 6px; font-size: 0.82rem; color: var(--text-muted); }
+/* On touch screens the controls of the board are tall enough for a finger. */
+@media (pointer: coarse) {
+  .task-move select, .board-info .btn { min-height: 40px; }
+}
 .avatar {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff;
@@ -430,10 +438,6 @@ td.actions .btn + .btn { margin-left: 6px; }
   background: #dbe7fd; box-shadow: inset 0 2px 8px rgba(37, 99, 235, 0.25);
   transition: top 0.18s ease;
 }
-/* People who ask for less motion get the lift without the animation. */
-@media (prefers-reduced-motion: reduce) {
-  .task-card, .task-row, .task-card.lifted.returning, .task-list.sorting .task-row:not(.dragging), .task-row.dragging.settling, .drop-slot { transition: none; }
-}
 body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 /* On touch screens the arrows are easier to hit. */
 @media (pointer: coarse) {
@@ -447,6 +451,8 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 
 /* The matrix is as tall as its rows: only the page scrolls up and down, and
    the box scrolls sideways when the tasks do not fit. */
+/* While another tag is being read, the matrix on screen is dimmed. */
+.matrix-holder[aria-busy='true'] { opacity: 0.55; transition: opacity 0.15s; }
 .matrix-wrap { overflow-x: auto; overflow-y: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .matrix { border-collapse: separate; border-spacing: 0; width: auto; }
 .matrix th, .matrix td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; }
@@ -612,7 +618,7 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .timeline li:last-child { border-bottom: 0; }
 .timeline .head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 0.86rem; }
 .timeline .head strong { font-weight: 600; }
-.timeline .head time, .timeline .head .when { color: var(--text-muted); font-size: 0.8rem; }
+.timeline .head .when { color: var(--text-muted); font-size: 0.8rem; }
 .timeline .text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .timeline li.event-block .text { color: #8a3d06; background: var(--blocked-bg); border-radius: 4px; padding: 6px 8px; }
 .timeline li.event-unblock .head { color: var(--completed); }
@@ -666,11 +672,17 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
   .detail-side { flex: none; overflow: visible; }
   .modal.fit { max-height: none; }
   .tab-scroll { overflow: visible; }
+  /* The comments are the exception: there the thread scrolls in a box no
+     taller than the screen has room for, so the newest comment and the box
+     to write one are in sight at once, with the side panel further down. */
+  .task-detail[data-tab='comments'] .tab-panel { max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px); }
+  .task-detail[data-tab='comments'] .tab-scroll { overflow-y: auto; }
   .overlay { padding: 0; }
   .modal, .modal.wide { max-width: none; min-height: 100vh; border-radius: 0; }
   .task-row { flex-wrap: wrap; }
 }
 
+/* People who ask for less motion get every change without the animation. */
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; }
 }

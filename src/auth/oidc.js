@@ -71,7 +71,9 @@ export function identityFromClaims(claims) {
     return { ...base, email, emailVerified: Boolean(email) };
   }
 
-  // Google Workspace: when present, the hosted domain must be an allowed one.
-  const hostedDomainOk = !claims.hd || config.allowedEmailDomains.includes(String(claims.hd).toLowerCase());
+  // Google Workspace: the hosted domain must be there and be an allowed one.
+  // A personal Google account registered with an institutional address has a
+  // verified email but no hosted domain, and the institution does not control it.
+  const hostedDomainOk = Boolean(claims.hd) && config.allowedEmailDomains.includes(String(claims.hd).toLowerCase());
   return { ...base, email: claims.email, emailVerified: claims.email_verified === true && hostedDomainOk };
 }

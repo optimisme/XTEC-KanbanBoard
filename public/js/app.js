@@ -126,71 +126,136 @@ function renderAccountState(user) {
 
 // ---- Shell -------------------------------------------------------------------------
 
+// The frame around every page: it is built once per signed-in person and
+// kept between pages, so moving around only swaps what is inside <main>.
+let shell = null;
+
 function renderShell(route) {
   const { user } = state.session;
-  const link = (href, label, key) =>
-    h('a', { href: `#${href}`, 'aria-current': route && route.nav === key ? 'page' : null }, label);
+  const key = `${user.id}|${user.name}|${user.role}|${state.session.app_name}`;
+  if (!shell || shell.key !== key || !shell.main.isConnected) {
+    const links = new Map();
+    const link = (href, label, name) => {
+      const el = h('a', { href: `#${href}` }, label);
+      links.set(name, el);
+      return el;
+    };
+    const nav = [link('/', user.role === 'student' ? 'Els meus projectes' : 'Projectes', 'projects')];
+    // Administrators only oversee: their menu is Projectes and Usuaris.
+    if (user.role === 'teacher') nav.push(link('/blocked', 'Tasques bloquejades', 'blocked'));
+    if (user.role === 'admin') nav.push(link('/admin/users', 'Usuaris', 'users'));
+    const profile = link('/profile', user.name, 'profile');
+    profile.title = 'El meu perfil';
 
-  const nav = [link('/', user.role === 'student' ? 'Els meus projectes' : 'Projectes', 'projects')];
-  // Administrators only oversee: their menu is Projectes and Usuaris.
-  if (user.role === 'teacher') nav.push(link('/blocked', 'Tasques bloquejades', 'blocked'));
-  if (user.role === 'admin') nav.push(link('/admin/users', 'Usuaris', 'users'));
-
-  const main = h('main', { class: `main ${route && route.wide ? 'wide' : ''}`, id: 'main', tabindex: '-1' });
-  append(clear(root), 
-    h('header', { class: 'topbar' },
-      h('a', { class: 'brand', href: '#/' }, h('img', { src: '/assets/favicon.svg', alt: '' }), state.session.app_name),
-      h('nav', { class: 'nav', 'aria-label': 'Navegació principal' }, nav),
-      h('div', { class: 'userbox' },
-        h('a', { href: '#/profile', title: 'El meu perfil' }, user.name),
-        h('span', { class: 'tag' }, ROLE_LABELS[user.role]),
-        h('button', { class: 'btn small', type: 'button', onClick: logout }, 'Surt'))),
-    main
-  );
-  return main;
+    const main = h('main', { id: 'main', tabindex: '-1' });
+    append(clear(root),
+      h('header', { class: 'topbar' },
+        h('a', { class: 'brand', href: '#/' }, h('img', { src: '/assets/favicon.svg', alt: '' }), state.session.app_name),
+        h('nav', { class: 'nav', 'aria-label': 'Navegació principal' }, nav),
+        h('div', { class: 'userbox' },
+          profile,
+          h('span', { class: 'tag' }, ROLE_LABELS[user.role]),
+          h('button', { class: 'btn small', type: 'button', onClick: logout }, 'Surt'))),
+      main
+    );
+    shell = { key, main, links };
+  }
+  for (const [name, el] of shell.links) {
+    if (route && route.nav === name) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
+  shell.main.className = `main ${route && route.wide ? 'wide' : ''}`;
+  return shell.main;
 }
 
-function renderUnauthorized(main) {
-  append(clear(main), 
-    h('div', { class: 'empty' },
-      h('h1', {}, 'Accés no autoritzat'),
-      h('p', {}, 'No tens permís per veure aquesta pàgina.'),
-      h('a', { class: 'btn', href: '#/' }, 'Torna a l\'inici'))
-  );
-}
+const unauthorized = () =>
+  h('div', { class: 'empty' },
+    h('h1', {}, 'Accés no autoritzat'),
+    h('p', {}, 'No tens permís per veure aquesta pàgina.'),
+    h('a', { class: 'btn', href: '#/' }, "Torna a l'inici"));
 
 let renderToken = 0;
+let shownPath = null;
+// What the page on screen asked to have undone when it goes (see onLeave).
+let leaving = [];
+
+function leavePage() {
+  const handlers = leaving;
+  leaving = [];
+  for (const handler of handlers) {
+    try {
+      handler();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
+function setTitle(view) {
+  const heading = view && view.querySelector('h1');
+  const name = state.session.app_name;
+  document.title = heading && heading.textContent.trim() ? `${heading.textContent.trim()} · ${name}` : name;
+}
 
 async function renderRoute() {
   closeChannel();
+  leavePage();
   const { user } = state.session;
-  if (!user) return renderLogin();
-  if (user.status !== 'active') return renderAccountState(user);
+  if (!user || user.status !== 'active') {
+    shownPath = null;
+    setTitle(null);
+    return user ? renderAccountState(user) : renderLogin();
+  }
 
   closeAllModals();
   const path = currentPath();
   let match = null;
   const route = routes.find((r) => (match = path.match(r.pattern)));
+  // The same page drawn again (after an edit): what is on screen stays until
+  // the new version is ready, and the page does not jump back to the top.
+  const again = path === shownPath && Boolean(shell) && shell.main.isConnected;
   const main = renderShell(route);
   const token = ++renderToken;
+  const show = (...content) => {
+    const scroll = window.scrollY;
+    append(clear(main), content);
+    main.removeAttribute('aria-busy');
+    setTitle(main);
+    if (again) window.scrollTo(0, scroll);
+    else {
+      window.scrollTo(0, 0);
+      // Keyboard and screen reader users land on the new page, not on the menu.
+      if (shownPath !== null) main.focus({ preventScroll: true });
+    }
+    shownPath = path;
+  };
 
   if (!route) {
-    append(clear(main), h('div', { class: 'empty' }, h('h1', {}, "No s'ha trobat la pàgina"), h('a', { class: 'btn', href: '#/' }, "Torna a l'inici")));
+    show(h('div', { class: 'empty' }, h('h1', {}, "No s'ha trobat la pàgina"), h('a', { class: 'btn', href: '#/' }, "Torna a l'inici")));
     return undefined;
   }
-  if (route.roles && !route.roles.includes(user.role)) return renderUnauthorized(main);
+  if (route.roles && !route.roles.includes(user.role)) return show(unauthorized());
 
-  append(main, h('p', { class: 'loading' }, "S'està carregant…"));
+  if (again) main.setAttribute('aria-busy', 'true');
+  else append(clear(main), h('p', { class: 'loading' }, "S'està carregant…"));
   try {
     const view = h('div', {});
-    await route.render(view, match.slice(1), { user, rerender: renderRoute, emailDomains: state.session.email_domains });
+    await route.render(view, match.slice(1), {
+      user,
+      rerender: renderRoute,
+      emailDomains: state.session.email_domains,
+      // Runs once when this page is left or drawn again: the place to remove
+      // listeners on the document or the window, and to stop timers.
+      // A page that was overtaken while it was loading has already been left.
+      onLeave: (handler) => (token === renderToken ? leaving.push(handler) : handler()),
+    });
     if (token !== renderToken) return undefined; // A newer navigation won.
-    append(clear(main), view);
+    show(view);
   } catch (err) {
     if (token !== renderToken) return undefined;
-    if (err instanceof ApiError && err.status === 403) renderUnauthorized(main);
+    if (err instanceof ApiError && err.status === 403) show(unauthorized());
     else {
-      append(clear(main), h('div', { class: 'notice error', role: 'alert' }, err.message));
+      show(h('div', { class: 'notice error', role: 'alert' }, err.message));
       if (!(err instanceof ApiError)) console.error(err);
     }
   }

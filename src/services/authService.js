@@ -62,7 +62,7 @@ function safeEqual(a, b) {
 
 // Password login for the single administrator configured in .env
 // (ADMIN_USERNAME / ADMIN_PASSWORD). Returns null when the credentials are wrong.
-export async function loginLocalAdmin(username, password) {
+async function loginLocalAdmin(username, password) {
   const { adminLogin } = config;
   if (!adminLogin.enabled) return null;
   const valid = safeEqual(username, adminLogin.username) & safeEqual(password, adminLogin.password);

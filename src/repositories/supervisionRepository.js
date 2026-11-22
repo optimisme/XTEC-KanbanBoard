@@ -12,8 +12,7 @@ export function matrixCells(db, projectId) {
   );
 }
 
-// Currently blocked tasks of active projects. teacherId limits the result to
-// the projects a teacher is assigned to; null means every project (admins).
+// Currently blocked tasks of the active projects a teacher is assigned to.
 export function blockedTasks(db, teacherId) {
   return db.query(
     `SELECT gt.id AS group_task_id, p.id AS project_id, p.name AS project_name,
@@ -23,15 +22,14 @@ export function blockedTasks(db, teacherId) {
        FROM group_tasks gt
        JOIN task_definitions td ON td.id = gt.task_id AND td.deleted_at IS NULL
        JOIN projects p ON p.id = gt.project_id AND p.status = 'active'
+       JOIN project_teachers pt ON pt.project_id = p.id AND pt.user_id = ?
        JOIN project_groups g ON g.id = gt.group_id
        JOIN task_block_events be ON be.group_task_id = gt.id AND be.unblocked_at IS NULL
        JOIN users bu ON bu.id = be.blocked_by
        LEFT JOIN users ru ON ru.id = gt.responsible_user_id
       WHERE gt.status = 'blocked'
-        AND (? IS NULL OR EXISTS (SELECT 1 FROM project_teachers pt
-                                   WHERE pt.project_id = p.id AND pt.user_id = ?))
       ORDER BY be.blocked_at ASC`,
-    [teacherId, teacherId]
+    [teacherId]
   );
 }
 

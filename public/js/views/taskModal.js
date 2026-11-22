@@ -73,14 +73,23 @@ export function historyItem(event, { withTask = false } = {}) {
 
 // `readOnly` shows everything but offers no way to change the task (used for
 // teachers and administrators unless they switched editing on in the board).
-export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly = false } = {}) {
+// `returnFocus()` gives the element to focus after closing when the one that
+// opened the dialog is gone (a card drawn again meanwhile).
+export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly = false, returnFocus } = {}) {
   let task = await api.get(`/api/group-tasks/${groupTaskId}`);
   let activeTab = 'description';
   // The comment being written survives every redraw of the dialog.
   let draft = '';
   const content = h('div', { class: 'task-detail' });
   let stopListening = () => {};
-  const dialog = modal({ title: task.title, body: content, wide: true, fit: true, onClose: () => stopListening() });
+  // Closing asks first while a comment is half written.
+  const dialog = modal({
+    title: task.title, body: content, wide: true, fit: true, returnFocus,
+    onClose: () => stopListening(),
+    isDirty: () => draft.trim() !== '',
+  });
+  // The task is no longer there to be read (deleted, or not theirs any more).
+  let gone = false;
 
   // Real time: somebody else changed this task (or the project) while the
   // dialog is open. It is read again and redrawn where the reader was: same
@@ -89,7 +98,7 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
   function remoteChange(notice) {
     if (notice.task_id && notice.task_id !== task.id) return;
     // The group's own links are not shown here.
-    if (notice.kind === 'links') return;
+    if (notice.kind === 'links' || gone) return;
     clearTimeout(reloadTimer);
     reloadTimer = setTimeout(async () => {
       if (!content.isConnected) return undefined;
@@ -100,8 +109,14 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
       try {
         fresh = await api.get(`/api/group-tasks/${task.id}`);
       } catch (err) {
-        // The task was deleted, or is no longer theirs to see.
-        if (err.status === 403 || err.status === 404) dialog.close();
+        // The task was deleted, or is no longer theirs to see. A comment
+        // being written is not thrown away with it: the dialog stays, for
+        // the text to be copied, and the person closes it.
+        if (err.status !== 403 && err.status !== 404) return undefined;
+        if (dialog.isDirty()) {
+          gone = true;
+          toast('Aquesta tasca ja no està disponible. Copia el comentari si el vols conservar i tanca la finestra.', 'error');
+        } else dialog.close();
         return undefined;
       }
       if (!content.isConnected) return undefined;
@@ -244,11 +259,15 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
   // Each tab returns { scroll: [...], footer: element|null }. Only the
   // "scroll" part scrolls; the footer (the comment form) stays in place.
 
+  // The description is only built again when its HTML changes: every other
+  // redraw of the dialog puts the same element back.
+  let described = { html: null, el: null };
   function descriptionTab() {
     const html = task.definition.description_html;
-    return {
-      scroll: [html ? h('div', { class: 'markdown', html }) : h('p', { class: 'muted' }, 'Aquesta tasca no té descripció.')],
-    };
+    if (!described.el || described.html !== html) {
+      described = { html, el: html ? h('div', { class: 'markdown', html }) : h('p', { class: 'muted' }, 'Aquesta tasca no té descripció.') };
+    }
+    return { scroll: [described.el] };
   }
 
   function commentsTab() {
@@ -309,7 +328,49 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
     return { scroll: [h('ul', { class: 'timeline' }, [...task.history].reverse().map((e) => historyItem(e)))] };
   }
 
+  // Every redraw builds the controls again, and the one that had the focus
+  // goes away with the old ones. What it was is noted before (a tab, the
+  // scrolling text, or a control known by its tag and its name) and its equivalent is focused
+  // after; when there is none any more, the tab being shown.
+  const nameOf = (el) => el.getAttribute('aria-label') || el.textContent;
+  let lastFocus = null;
+  content.addEventListener('focusin', (event) => { lastFocus = event.target; });
+  function focusMark() {
+    let el = document.activeElement;
+    // A button that is doing its work is disabled, and some browsers take
+    // the focus away from it: it still counts as the one that had it.
+    if ((el === document.body || el === dialog.el) && lastFocus && lastFocus.disabled) el = lastFocus;
+    if (!content.contains(el)) return null;
+    if (el.classList.contains('tab-scroll')) return { find: '.tab-scroll' };
+    if (el.dataset.tab) return { find: `[role="tab"][data-tab="${el.dataset.tab}"]` };
+    return { tag: el.tagName, name: nameOf(el) };
+  }
+  function refocus(mark) {
+    if (!mark || content.contains(document.activeElement)) return;
+    const same = mark.find
+      ? content.querySelector(mark.find)
+      : [...content.querySelectorAll(mark.tag)].find((el) => !el.disabled && nameOf(el) === mark.name);
+    (same || content.querySelector('[role="tab"][aria-selected="true"]')).focus();
+  }
+
+  const TAB_KEYS = ['description', 'comments', 'blocks', 'history'];
+  function showTab(key) {
+    activeTab = key;
+    render();
+    content.querySelector(`[role="tab"][data-tab="${key}"]`).focus();
+  }
+  // Left and right go from tab to tab (round the ends), Home and End to the
+  // first and the last: only the tab shown is a Tab stop.
+  function tabKeys(event) {
+    const at = TAB_KEYS.indexOf(activeTab);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: TAB_KEYS.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    showTab(TAB_KEYS[(to + TAB_KEYS.length) % TAB_KEYS.length]);
+  }
+
   function render() {
+    const mark = focusMark();
     dialog.setTitle(task.title);
     const tabs = [
       ['description', 'Descripció', descriptionTab],
@@ -319,6 +380,8 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
     ];
     const tab = tabs.find(([key]) => key === activeTab)[2]();
     const scroll = h('div', { class: 'tab-scroll', tabindex: '0' }, tab.scroll);
+    // For the layout of a narrow screen, which depends on the tab.
+    content.dataset.tab = activeTab;
 
     append(clear(content),
       h('div', { class: 'detail-meta' },
@@ -326,15 +389,18 @@ export async function openTaskModal(groupTaskId, { onChange = () => {}, readOnly
         tagChips(task.tags)),
       h('div', { class: 'detail-layout' },
         h('div', { class: 'detail-main' },
-          h('div', { class: 'subtabs', role: 'tablist' }, tabs.map(([key, label]) =>
+          h('div', { class: 'subtabs', role: 'tablist', 'aria-label': 'Seccions de la tasca', onKeydown: tabKeys }, tabs.map(([key, label]) =>
             h('button', {
-              type: 'button', role: 'tab', 'aria-selected': String(key === activeTab),
-              onClick: () => { activeTab = key; render(); },
+              type: 'button', role: 'tab', id: `task-tab-${key}`, 'data-tab': key,
+              'aria-selected': String(key === activeTab), 'aria-controls': 'task-tab-panel',
+              tabindex: key === activeTab ? '0' : '-1',
+              onClick: () => showTab(key),
             }, label))),
-          h('div', { class: 'tab-panel', role: 'tabpanel' }, scroll, tab.footer || null)),
+          h('div', { class: 'tab-panel', role: 'tabpanel', id: 'task-tab-panel', 'aria-labelledby': `task-tab-${activeTab}` }, scroll, tab.footer || null)),
         sidePanel())
     );
     if (tab.scrollToEnd) scroll.scrollTop = scroll.scrollHeight;
+    refocus(mark);
   }
 
   render();

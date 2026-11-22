@@ -60,12 +60,6 @@ export async function list(user, projectId) {
   return tagRepo.listForProject(db, projectId);
 }
 
-// What to offer while tagging a task: the tags this project already has.
-export async function suggestions(user, projectId) {
-  await managerAccess(db, user, projectId);
-  return { project: await tagRepo.listForProject(db, projectId) };
-}
-
 export async function create(user, projectId, body) {
   const name = tagName(body.name);
   const { project } = await managerAccess(db, user, projectId);

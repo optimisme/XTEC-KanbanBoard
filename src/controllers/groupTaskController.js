@@ -31,7 +31,3 @@ export async function addComment(req, res) {
   res.status(201).json(await groupTaskService.addComment(req.user, groupTaskId(req), req.body));
 }
 
-export async function history(req, res) {
-  res.json(await groupTaskService.history(req.user, groupTaskId(req)));
-}
-

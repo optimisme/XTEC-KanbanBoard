@@ -16,6 +16,20 @@ import { openTaskModal } from './taskModal.js';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export async function renderProject(view, [projectId, tabParam], ctx) {
+  // The progress matrix comes first and is what opens by default.
+  const tabs = [
+    ['matrix', 'Matriu de progrés'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
+    ['tasks', 'Tasques'], ['students', 'Alumnat'], ['settings', 'Configuració'],
+  ];
+  const tab = tabs.some(([key]) => key === tabParam) ? tabParam : 'matrix';
+
+  // What the tab reads first does not depend on the project, so both are
+  // asked for at once (not for students, who are sent to their board). The
+  // tab awaits it, and reports its failure, when it draws.
+  const firstPath = { matrix: 'matrix', tasks: 'tasks', settings: 'tags' }[tab];
+  const firstRead = firstPath && ctx.user.role !== 'student' ? api.get(`/api/projects/${projectId}/${firstPath}`) : null;
+  if (firstRead) firstRead.catch(() => {});
+
   const project = await api.get(`/api/projects/${projectId}`);
   const isAdmin = project.access === 'admin';
   const writable = project.status === 'active';
@@ -28,13 +42,9 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     return;
   }
 
-  // The progress matrix comes first and is what opens by default.
-  const tabs = [
-    ['matrix', 'Matriu de progrés'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
-    ['tasks', 'Tasques'], ['students', 'Alumnat'], ['settings', 'Configuració'],
-  ];
-  const tab = tabs.some(([key]) => key === tabParam) ? tabParam : 'matrix';
   const content = h('div', {});
+  // Kept up to date by the tasks tab when a task is created, deleted or imported.
+  const taskCount = h('span', {}, plural(project.task_count, 'tasca', 'tasques'));
   const reload = () => ctx.rerender();
   // "@xtec.cat, @iesesteveterradas.cat": the accounts the sign-in accepts.
   const domainsText = ctx.emailDomains.map((domain) => `@${domain}`).join(', ');
@@ -42,11 +52,11 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
   append(view, 
     h('div', { class: 'page-header' },
       h('div', { class: 'titles' },
-        h('div', { class: 'breadcrumb' }, h('a', { href: '#/' }, ctx.user.role === 'student' ? 'Els meus projectes' : 'Projectes')),
+        h('div', { class: 'breadcrumb' }, h('a', { href: '#/' }, 'Projectes')),
         h('h1', {}, project.name),
         h('div', { class: 'meta', style: { 'margin-top': '6px' } },
           h('span', {}, `Curs ${project.academic_year}`),
-          h('span', {}, plural(project.task_count, 'tasca', 'tasques')),
+          taskCount,
           project.teachers.length ? h('span', {}, `Professorat: ${project.teachers.map((t) => t.name).join(', ')}`) : null)),
       h('div', { class: 'actions' },
         project.hidden ? h('span', { class: 'tag hidden-tag' }, 'Ocult als estudiants') : null,
@@ -66,9 +76,9 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       project.description_html
         ? h('div', { class: 'card markdown', html: project.description_html })
         : h('div', { class: 'empty' }, 'Aquest projecte encara no té descripció.'),
-      project.can_manage && writable
+      writable
         ? h('div', { class: 'card-actions' },
-            h('button', { class: 'btn', type: 'button', onClick: () => openProjectForm({ project, onSaved: reload }).catch(showError) },
+            h('button', { class: 'btn', type: 'button', onClick: () => openProjectForm({ project, onSaved: reload }) },
               project.description_html ? 'Edita la descripció' : 'Afegeix una descripció'))
         : null);
   }
@@ -91,7 +101,17 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     let pendingEmail = null; // email waiting for a name
 
     const fail = (text) => { message.textContent = text; message.hidden = false; };
-    const reset = () => { pendingEmail = null; nameField.hidden = true; name.value = ''; email.value = ''; message.hidden = true; email.focus(); };
+    const reset = () => { pendingEmail = null; nameField.hidden = true; name.value = ''; email.value = ''; suggestions.cancel(); message.hidden = true; email.focus(); };
+    // Made before the Enter handler below, so Enter on a marked suggestion
+    // chooses it and nothing else.
+    const suggestions = emailSuggestions(email, 'students', {
+      exclude: () => members.map((m) => m.email),
+      onPick: (person) => {
+        members.push({ email: person.email, name: person.name, isNew: false });
+        drawMembers();
+        reset();
+      },
+    });
 
     function drawMembers() {
       append(clear(listEl), members.length === 0
@@ -107,6 +127,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     }
 
     async function addMember() {
+      if (add.disabled) return undefined; // A lookup is already on its way.
       message.hidden = true;
       const value = email.value.trim().toLowerCase();
       if (!value) return email.focus();
@@ -123,6 +144,8 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         const found = await api.post('/api/students/lookup', { email: value });
         if (found.found && found.problem) return fail(found.problem);
         if (found.found) {
+          // Chosen from the suggestions while the lookup was on its way.
+          if (members.some((m) => m.email === value)) return reset();
           members.push({ email: value, name: found.name, isNew: false });
           drawMembers();
           return reset();
@@ -163,14 +186,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       h('div', { class: 'field' },
         h('label', {}, `Afegeix una persona amb ${domainsText}`),
         h('div', { class: 'inline-form' }, email, add),
-        emailSuggestions(email, 'students', {
-          exclude: () => members.map((m) => m.email),
-          onPick: (person) => {
-            members.push({ email: person.email, name: person.name, isNew: false });
-            drawMembers();
-            reset();
-          },
-        })),
+        suggestions),
       nameField,
       message);
     const dialog = modal({ title: group ? groupLabel(group.group_number, group.name) : 'Nou grup', body, footer: [save] });
@@ -214,12 +230,12 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
           : h('span', { class: 'muted' }, 'Sense tasques')),
         h('div', { class: 'card-actions' },
           h('a', { class: 'btn small primary', href: `#/groups/${group.id}` }, 'Obre el tauler'),
-          project.can_manage && writable ? h('button', { class: 'btn small', type: 'button', onClick: () => openGroupForm(group) }, 'Edita el grup') : null,
-          project.can_manage && writable ? remove : null));
+          writable ? h('button', { class: 'btn small', type: 'button', onClick: () => openGroupForm(group) }, 'Edita el grup') : null,
+          writable ? remove : null));
     });
 
     append(content, 
-      project.can_manage && writable
+      writable
         ? h('div', { class: 'toolbar end' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openGroupForm(null) }, 'Nou grup'))
         : null,
       cards.length ? h('div', { class: 'group-list' }, cards) : h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.')
@@ -229,22 +245,52 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
   // ---- Shared tasks -----------------------------------------------------------
 
   async function tasksTab() {
-    let tasks = await api.get(`/api/projects/${project.id}/tasks`);
+    let tasks = await (firstRead || api.get(`/api/projects/${project.id}/tasks`));
     const listEl = h('ol', { class: 'task-list' });
     const toolbar = h('div', { class: 'toolbar' });
 
     const refresh = async () => {
       tasks = await api.get(`/api/projects/${project.id}/tasks`);
+      taskCount.textContent = plural(tasks.length, 'tasca', 'tasques');
       draw();
     };
 
+    // One editor (or read-only view) at a time: a double click opens one.
+    let opening = false;
+    const openOnce = (open) => {
+      if (opening) return;
+      opening = true;
+      open().catch(showError).finally(() => { opening = false; });
+    };
+
+    // One change of order at a time. Until the server has answered, the
+    // arrows and the handles do nothing: a second move would be worked out
+    // from an order that is about to change.
+    let reordering = false;
+
     async function moveTask(index, delta, button) {
+      if (reordering || drag) return;
+      reordering = true;
+      const { id } = tasks[index];
       const order = tasks.map((t) => t.id);
       [order[index], order[index + delta]] = [order[index + delta], order[index]];
-      await run(button, async () => {
+      const moved = await run(button, async () => {
         tasks = await api.put(`/api/projects/${project.id}/tasks/order`, { task_ids: order });
         draw();
+        return true;
       });
+      reordering = false;
+      if (!moved) {
+        button.focus();
+        return;
+      }
+      // The list has been drawn again: the keyboard stays on the same arrow
+      // of the task that moved, or on the other one at either end of the list.
+      const row = listEl.querySelectorAll('.task-row')[tasks.findIndex((t) => t.id === id)];
+      if (!row) return;
+      const [up, down] = row.querySelectorAll('.order-controls button');
+      const same = delta < 0 ? up : down;
+      (same.disabled ? (delta < 0 ? down : up) : same).focus();
     }
 
     // Dragging a task by its handle to another place in the list. It is done
@@ -308,7 +354,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     }
 
     function startDrag(event, index, handle) {
-      if (drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (drag || reordering || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
       const rows = [...listEl.querySelectorAll('.task-row')];
       const row = rows[index];
@@ -387,6 +433,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       const byId = new Map(tasks.map((t) => [t.id, t]));
       const before = tasks;
       tasks = order.map((id) => byId.get(id));
+      reordering = true;
       draw();
       try {
         tasks = await api.put(`/api/projects/${project.id}/tasks/order`, { task_ids: order });
@@ -394,26 +441,32 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         tasks = before;
         showError(err);
       }
+      reordering = false;
       draw();
     }
     const cancelOnEscape = (event) => {
-      // The listener goes away with the list it belongs to.
-      if (!listEl.isConnected) document.removeEventListener('keydown', cancelOnEscape);
-      else if (event.key === 'Escape' && drag) endDrag(null, false);
+      if (event.key === 'Escape' && drag) endDrag(null, false);
     };
     document.addEventListener('keydown', cancelOnEscape);
+    // The listener goes away with the page, and so does a drag left halfway.
+    ctx.onLeave(() => {
+      document.removeEventListener('keydown', cancelOnEscape);
+      if (drag) {
+        cancelAnimationFrame(drag.frame);
+        document.body.classList.remove('reordering');
+      }
+    });
 
     function draw() {
       append(clear(toolbar), 
         // The hint stays on the left; the actions sit at the right end of the row.
-        h('span', { class: 'muted grow' }, project.can_manage
-          ? "L'ordre de la llista és l'ordre global de les tasques per a tots els grups. Arrossega el cercle o fes servir les fletxes per canviar-lo."
-          : "Les tasques es mostren en l'ordre global definit pel professorat."),
-        project.can_manage && writable
-          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openTaskEditor({ projectId: project.id, onSaved: refresh }).catch(showError) }, 'Nova tasca')
+        h('span', { class: 'muted grow' },
+          "L'ordre de la llista és l'ordre global de les tasques per a tots els grups. Arrossega el cercle o fes servir les fletxes per canviar-lo."),
+        writable
+          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openOnce(() => openTaskEditor({ projectId: project.id, onSaved: refresh })) }, 'Nova tasca')
           : null,
         // The import is offered only while the project has no tasks at all.
-        project.can_manage && writable && tasks.length === 0
+        writable && tasks.length === 0
           ? h('button', { class: 'btn', type: 'button', onClick: () => openImport({ project, onDone: refresh }) }, 'Importa des de Markdown')
           : null
       );
@@ -440,20 +493,18 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         });
 
         return h('li', { class: 'task-row' },
-          project.can_manage && writable ? h('div', { class: 'order-controls' }, up, handle, down) : null,
+          writable ? h('div', { class: 'order-controls' }, up, handle, down) : null,
           h('span', { class: 'position', 'aria-label': `Posició ${index + 1}` }, String(index + 1)),
           h('div', { class: 'body' },
             h('button', {
               class: 'task-title', type: 'button',
-              // Managers go straight to the editor; everyone else (and archived
-              // projects) gets the read-only view.
-              onClick: () => (project.can_manage && writable
+              // Straight to the editor; an archived project gets the read-only view.
+              onClick: () => openOnce(() => (writable
                 ? openTaskEditor({ projectId: project.id, taskId: task.id, onSaved: refresh })
-                : openDefinition(task.id, { canManage: project.can_manage, writable, onChanged: refresh })
-              ).catch(showError),
+                : openDefinition(task.id, { writable, onChanged: refresh }))),
             }, task.title),
             tagChips(task.tags)),
-          project.can_manage && writable ? h('div', { class: 'row-actions' }, remove) : null);
+          writable ? h('div', { class: 'row-actions' }, remove) : null);
       }));
       if (tasks.length === 0) append(listEl, h('li', { class: 'empty' }, 'Aquest projecte encara no té tasques.'));
     }
@@ -465,15 +516,32 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
   // ---- Progress matrix ----------------------------------------------------------
 
   async function matrixTab() {
-    const holder = h('div', {});
+    const holder = h('div', { class: 'matrix-holder' });
     const filter = h('select', { id: 'matrix-tag' },
       h('option', { value: '' }, 'Totes les etiquetes'),
       project.tags.map((tag) => h('option', { value: String(tag.id) }, tag.name)));
 
-    async function draw() {
-      const matrix = await api.get(`/api/projects/${project.id}/matrix${filter.value ? `?tag_id=${filter.value}` : ''}`);
+    // Only the answer to the last request is drawn: an older one that comes
+    // late (a quick change of tag, a real-time redraw) is dropped. `busy`
+    // dims the matrix while a tag chosen by the person is read.
+    let request = 0;
+    let first = firstRead;
+    async function draw(busy = false) {
+      const token = ++request;
+      const tag = filter.value;
+      if (busy) holder.setAttribute('aria-busy', 'true');
+      let matrix;
+      try {
+        matrix = await (first || api.get(`/api/projects/${project.id}/matrix${tag ? `?tag_id=${tag}` : ''}`));
+      } finally {
+        first = null;
+        if (token === request) holder.removeAttribute('aria-busy');
+      }
+      if (token !== request) return;
       if (matrix.groups.length === 0 || matrix.tasks.length === 0) {
-        append(clear(holder), h('div', { class: 'empty' }, 'No hi ha dades per mostrar: calen grups i tasques.'));
+        append(clear(holder), h('div', { class: 'empty' }, tag && matrix.groups.length > 0
+          ? 'Cap tasca té aquesta etiqueta.'
+          : 'No hi ha dades per mostrar: calen grups i tasques.'));
         return;
       }
       // A redraw (real time) keeps a wide matrix scrolled where it was.
@@ -505,7 +573,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       stick();
     }
 
-    filter.addEventListener('change', () => draw().catch(showError));
+    filter.addEventListener('change', () => draw(true).catch(showError));
     // The filter at the left of the row and, at its right end, what the
     // colours of the cells mean.
     append(content,
@@ -533,20 +601,21 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     }
     let frame = null;
     const onScroll = () => {
-      if (!holder.isConnected) {
-        // The listeners go away with the matrix they belong to.
-        window.removeEventListener('scroll', onScroll);
-        window.removeEventListener('resize', onScroll);
-        return;
-      }
       if (frame === null) frame = requestAnimationFrame(() => { frame = null; stick(); });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    // The listeners go away with the page, not before: the matrix is not on
+    // screen yet while it is first read.
+    ctx.onLeave(() => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+    });
 
     await draw();
     // Real time: the cells follow what the groups do on their boards.
-    followProjects(holder, [project.id], draw);
+    followProjects(holder, [project.id], () => draw());
   }
 
   // ---- Students -------------------------------------------------------------------
@@ -622,7 +691,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
 
     // Tags of the project: rename, recolor, delete, add.
     async function tagsCard() {
-      let tags = await api.get(`/api/projects/${project.id}/tags`);
+      let tags = await (firstRead || api.get(`/api/projects/${project.id}/tags`));
       const listEl = h('ul', { class: 'member-list' });
       const refresh = async () => { tags = await api.get(`/api/projects/${project.id}/tags`); draw(); };
 
@@ -635,12 +704,22 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
               const preview = h('span', {});
               const drawPreview = () => append(clear(preview),
                 tagChip({ name: name.value || tag.name, color: color.value, text_color: readableTextColor(color.value) }));
-              const save = () => run(null, async () => {
+              // Only this row changes: the other rows keep what is being typed in
+              // them. A name or colour the server rejects goes back to the saved one.
+              const save = async () => {
                 if (!name.value.trim()) { name.value = tag.name; return; }
                 if (name.value.trim() === tag.name && color.value === tag.color) return;
-                await api.put(`/api/tags/${tag.id}`, { name: name.value, color: color.value });
-                await refresh();
-              });
+                try {
+                  Object.assign(tag, await api.put(`/api/tags/${tag.id}`, { name: name.value, color: color.value }));
+                  name.setAttribute('aria-label', `Nom de l'etiqueta ${tag.name}`);
+                  color.setAttribute('aria-label', `Color de l'etiqueta ${tag.name}`);
+                } catch (err) {
+                  showError(err);
+                }
+                if (name.value.trim() !== tag.name) name.value = tag.name;
+                color.value = tag.color;
+                drawPreview();
+              };
               name.addEventListener('input', drawPreview);
               color.addEventListener('input', drawPreview);
               name.addEventListener('change', save);
@@ -738,7 +817,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       h('div', { class: 'card' },
         h('h2', {}, 'Dades del projecte'),
         h('div', { class: 'card-actions' },
-          h('button', { class: 'btn', type: 'button', disabled: !writable, onClick: () => openProjectForm({ project, onSaved: reload }).catch(showError) }, 'Edita el projecte'))),
+          h('button', { class: 'btn', type: 'button', disabled: !writable, onClick: () => openProjectForm({ project, onSaved: reload }) }, 'Edita el projecte'))),
       h('div', { class: 'card' },
         h('h2', {}, 'Professorat assignat'),
         h('p', { class: 'muted' }, 'El professorat assignat pot gestionar totes les tasques i tots els grups del projecte.'),

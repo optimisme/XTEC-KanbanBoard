@@ -70,7 +70,6 @@ test('6. students cannot access other groups', async () => {
   assert.equal((await student1.get(`/api/group-tasks/${foreign.id}`)).status, 403);
   assert.equal((await student1.post(`/api/group-tasks/${foreign.id}/status`, { status: 'in_progress' })).status, 403);
   assert.equal((await student1.post(`/api/group-tasks/${foreign.id}/comments`, { content: 'hi' })).status, 403);
-  assert.equal((await student1.get(`/api/group-tasks/${foreign.id}/history`)).status, 403);
 
   // The project view only exposes the student's own group.
   const project = (await student1.get(`/api/projects/${s.project.id}`)).body;

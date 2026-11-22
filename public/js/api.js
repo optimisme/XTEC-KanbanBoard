@@ -1,4 +1,5 @@
 // Thin REST client. Sends the session cookie and the CSRF token.
+import { hasUnsavedWork } from './ui.js';
 
 let csrfToken = '';
 
@@ -15,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, body) {
+async function request(method, url, body, retried = false) {
   const options = { method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
   if (method !== 'GET') {
     options.headers['X-CSRF-Token'] = csrfToken;
@@ -35,9 +36,22 @@ async function request(method, url, body) {
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    // The session ended elsewhere: go back to the login screen.
-    if (response.status === 401 && url !== '/api/session') window.location.reload();
-    throw new ApiError(response.status, data && data.error);
+    const error = data && data.error;
+    // The token is from an older session (the page was left open): a new one
+    // is read and the request is sent once more.
+    if (response.status === 403 && error && error.code === 'invalid_csrf_token' && !retried) {
+      const renewed = await loadSession().then(() => true, () => false);
+      if (renewed) return request(method, url, body, true);
+    }
+    // The session ended: back to the login screen, unless that would throw
+    // away something the person is still writing.
+    if (response.status === 401 && url.startsWith('/api/') && url !== '/api/session') {
+      if (hasUnsavedWork()) {
+        throw new ApiError(401, { code: 'unauthenticated', message: 'La sessió ha caducat. Copia el text que no vulguis perdre i torna a carregar la pàgina.' });
+      }
+      window.location.reload();
+    }
+    throw new ApiError(response.status, error);
   }
   return data;
 }

@@ -10,7 +10,6 @@ import config from './config/index.js';
 import { COOKIE_NAME } from './controllers/authController.js';
 import { pool } from './db/pool.js';
 import { loadUser } from './middleware/auth.js';
-import { csrfProtection } from './middleware/csrf.js';
 import { apiNotFound, errorHandler } from './middleware/errors.js';
 import apiRoutes from './routes/api.js';
 import authRoutes from './routes/auth.js';
@@ -69,6 +68,26 @@ export function createApp() {
     })
   );
 
+  // Answered before the session is read, so they cost no session query: the
+  // health check, the page itself and the frontend files.
+  app.get('/health', async (req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.json({ status: 'ok' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
+  app.get(['/', '/index.html'], (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(indexHtml);
+  });
+  // While developing, files change without a restart, so they are not cached.
+  const assetCache = config.nodeEnv === 'development' ? {} : { immutable: true, maxAge: '365d' };
+  app.use(assetBase, express.static(publicDir, { index: false, ...assetCache }));
+  // Unversioned paths stay available (for example the icon used inside the app).
+  app.use(express.static(publicDir, { index: false }));
+
   // Sessions live in MySQL (the "sessions" table created by the migrations).
   const sessionStore = new MySQLStore(
     { createDatabaseTable: false, clearExpired: true, checkExpirationInterval: 15 * 60 * 1000 },
@@ -102,23 +121,14 @@ export function createApp() {
     next();
   });
 
-  app.get('/health', (req, res) => res.json({ status: 'ok' }));
-
-  app.get(['/', '/index.html'], (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    res.type('html').send(indexHtml);
-  });
-  // While developing, files change without a restart, so they are not cached.
-  const assetCache = config.nodeEnv === 'development' ? {} : { immutable: true, maxAge: '365d' };
-  app.use(assetBase, express.static(publicDir, { index: false, ...assetCache }));
-  // Unversioned paths stay available (for example the icon used inside the app).
-  app.use(express.static(publicDir, { index: false }));
   app.use(authRoutes);
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api', loadUser, csrfProtection, apiRoutes);
+  // The CSRF token is checked inside the routes, after the account: a request
+  // from an ended session is told so (401) instead of getting a token error.
+  app.use('/api', loadUser, apiRoutes);
   app.use('/api', apiNotFound);
   app.use(errorHandler);
 

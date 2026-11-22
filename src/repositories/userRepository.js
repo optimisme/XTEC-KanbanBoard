@@ -49,6 +49,12 @@ export async function deleteSessions(db, userId, exceptSessionId = '') {
   );
 }
 
+// In how many groups the person is a student.
+export async function groupCount(db, userId) {
+  const rows = await db.query('SELECT COUNT(*) AS n FROM group_students WHERE user_id = ?', [userId]);
+  return Number(rows[0].n);
+}
+
 // Groups where the person is the only member (a group is never left empty).
 export function soleMemberGroups(db, userId) {
   return db.query(

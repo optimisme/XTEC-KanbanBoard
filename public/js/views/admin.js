@@ -16,43 +16,66 @@ export async function renderUsers(view, params, { user: me }) {
   const tableEl = h('div', {});
   const statusFilter = h('select', { id: 'user-status' },
     h('option', { value: '' }, 'Tots els estats'),
-    Object.entries(USER_STATUS_LABELS).map(([key, text]) => h('option', { value: key }, text)));
+    // Pending accounts have their own table above, so they are not a filter.
+    Object.entries(USER_STATUS_LABELS).filter(([key]) => key !== 'pending').map(([key, text]) => h('option', { value: key }, text)));
   const roleFilter = h('select', { id: 'user-role' },
     h('option', { value: '' }, 'Tots els rols'),
     Object.entries(ROLE_LABELS).map(([key, text]) => h('option', { value: key }, text)));
   const search = h('input', { type: 'search', id: 'user-search', placeholder: 'Nom o correu' });
   let users = [];
+  // The role chosen for each pending account (by user id), kept while the
+  // tables are drawn again.
+  const pendingRoles = new Map();
+  const headers = (...labels) => h('thead', {}, h('tr', {}, labels.map((label) => h('th', { scope: 'col' }, label))));
+  const actionsHeader = () => h('span', { class: 'sr-only' }, 'Accions');
 
   async function load() {
     users = await api.get('/api/users');
-    draw();
+    drawPending();
+    drawUsers();
   }
   const act = (button, action) => run(button, async () => { await action(); await load(); });
 
-  function draw() {
+  function drawPending() {
     const pending = users.filter((u) => u.status === 'pending');
+    for (const id of pendingRoles.keys()) if (!pending.some((u) => u.id === id)) pendingRoles.delete(id);
     append(clear(pendingEl), 
       h('div', { class: 'card', style: { 'margin-bottom': '20px' } },
         h('h2', {}, `Pendents d'aprovació (${pending.length})`),
         pending.length === 0
           ? h('p', { class: 'muted' }, "No hi ha cap compte pendent d'aprovació.")
           : h('div', { class: 'table-wrap' }, h('table', {},
-              h('thead', {}, h('tr', {}, h('th', {}, 'Nom'), h('th', {}, 'Correu'), h('th', {}, 'Sol·licitud'), h('th', {}, 'Rol'), h('th', {}, ''))),
+              headers('Nom', 'Correu', 'Sol·licitud', 'Rol', actionsHeader()),
               h('tbody', {}, pending.map((u) => {
-                const role = roleSelect('student', `Rol per a ${u.name}`);
+                const role = roleSelect(pendingRoles.get(u.id) || 'student', `Rol per a ${u.name}`);
+                role.addEventListener('change', () => pendingRoles.set(u.id, role.value));
                 const approve = h('button', { class: 'btn small primary', type: 'button' }, 'Aprova');
                 const reject = h('button', { class: 'btn small danger', type: 'button' }, 'Rebutja');
                 approve.addEventListener('click', () => act(approve, async () => {
                   await api.post(`/api/users/${u.id}/approve`, { role: role.value });
                   toast(`${u.name} ja pot accedir a l'aplicació.`);
                 }));
-                reject.addEventListener('click', () => act(reject, () => api.post(`/api/users/${u.id}/reject`)));
+                reject.addEventListener('click', async () => {
+                  const ok = await confirmDialog({
+                    title: `Rebutja ${u.name}`,
+                    message: `El compte ${u.email} no podrà accedir a l'aplicació.`,
+                    confirmLabel: 'Rebutja',
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  await act(reject, async () => {
+                    await api.post(`/api/users/${u.id}/reject`);
+                    toast(`S'ha rebutjat la sol·licitud de ${u.name}.`);
+                  });
+                });
                 return h('tr', {},
                   h('td', {}, u.name), h('td', { class: 'muted' }, u.email), h('td', { class: 'muted' }, formatDate(u.created_at)),
                   h('td', {}, role), h('td', { class: 'actions' }, approve, reject));
               })))))
     );
+  }
 
+  function drawUsers() {
     const term = search.value.trim().toLowerCase();
     const rows = users.filter((u) =>
       u.status !== 'pending' &&
@@ -63,12 +86,26 @@ export async function renderUsers(view, params, { user: me }) {
     append(clear(tableEl), rows.length === 0
       ? h('div', { class: 'empty' }, 'No hi ha usuaris que coincideixin amb el filtre.')
       : h('div', { class: 'table-wrap' }, h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'Nom'), h('th', {}, 'Correu'), h('th', {}, 'Rol'), h('th', {}, 'Estat'), h('th', {}, 'Darrer accés'), h('th', {}, ''))),
+          headers('Nom', 'Correu', 'Rol', 'Estat', 'Darrer accés', actionsHeader()),
           h('tbody', {}, rows.map((u) => {
             const self = u.id === me.id;
             const role = roleSelect(u.role, `Rol de ${u.name}`);
             role.disabled = self;
-            role.addEventListener('change', () => act(role, () => api.patch(`/api/users/${u.id}`, { role: role.value })));
+            role.addEventListener('change', async () => {
+              if (role.value === 'admin') {
+                const ok = await confirmDialog({
+                  title: "Dona permisos d'administració",
+                  message: `${u.name} podrà gestionar tots els usuaris i tots els projectes.`,
+                  confirmLabel: 'Fes-lo administrador/a',
+                  danger: true,
+                });
+                if (!ok) { role.value = u.role; return; }
+              }
+              const saved = await run(role, async () => { await api.patch(`/api/users/${u.id}`, { role: role.value }); return true; });
+              // A rejected role does not stay on screen: the list is read again either way.
+              if (!saved) role.value = u.role;
+              await run(null, load);
+            });
             const next = u.status === 'active' ? 'disabled' : 'active';
             const toggle = h('button', { class: `btn small ${u.status === 'active' ? 'danger' : ''}`, type: 'button', disabled: self },
               u.status === 'active' ? 'Desactiva' : 'Activa');
@@ -77,12 +114,14 @@ export async function renderUsers(view, params, { user: me }) {
             rename.addEventListener('click', async () => {
               const name = await promptDialog({ title: 'Canvia el nom', label: `Nom de ${u.email}`, value: u.name });
               if (name === null || name === u.name) return;
+              let saved = false;
               await act(rename, async () => {
                 await api.patch(`/api/users/${u.id}`, { name });
+                saved = true;
                 toast('Nom actualitzat.');
               });
               // The administrator's own name is also shown in the top bar.
-              if (self) window.location.reload();
+              if (saved && self) window.location.reload();
             });
             // Only for accounts that have set a password.
             const clearPassword = u.has_password ? h('button', { class: 'btn small', type: 'button' }, 'Treu la contrasenya') : null;
@@ -150,8 +189,13 @@ export async function renderUsers(view, params, { user: me }) {
     const dialog = modal({ title: 'Afegeix un usuari', body: form });
   }
 
-  [statusFilter, roleFilter].forEach((el) => el.addEventListener('change', draw));
-  search.addEventListener('input', draw);
+  // Searching and filtering only touch the users table.
+  [statusFilter, roleFilter].forEach((el) => el.addEventListener('change', drawUsers));
+  let searchTimer = null;
+  search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(drawUsers, 150);
+  });
 
   append(view, 
     h('div', { class: 'page-header' },

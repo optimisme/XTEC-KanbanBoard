@@ -29,7 +29,7 @@ export function academicYearSelect(selected = null) {
 }
 
 // Modal form used both to create and to edit a project.
-export async function openProjectForm({ project = null, onSaved }) {
+export function openProjectForm({ project = null, onSaved }) {
   const name = h('input', { type: 'text', maxlength: '200', required: true, value: project ? project.name : '' });
   const year = academicYearSelect(project ? project.academic_year : null);
   const description = h('textarea', { rows: '4' });

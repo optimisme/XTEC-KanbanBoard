@@ -6,7 +6,7 @@ import * as taskRepo from '../repositories/taskRepository.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import * as v from '../validators/index.js';
-import { assertWritable, groupAccess, groupTaskAccess, groupTaskAccessById } from './accessService.js';
+import { assertWritable, groupAccess, groupTaskAccess } from './accessService.js';
 
 export const STATUSES = ['pending', 'in_progress', 'blocked', 'completed'];
 
@@ -20,7 +20,7 @@ const STUDENT_TRANSITIONS = {
   completed: ['in_progress'],
 };
 
-export function allowedTransitions(access, status) {
+function allowedTransitions(access, status) {
   if (access.project.status === 'archived') return [];
   // Teachers and administrators can correct a task to any other state.
   if (access.canManage) return STATUSES.filter((s) => s !== status);
@@ -66,8 +66,10 @@ function presentCard(row, tags, collaborators, access, user) {
 export async function board(user, groupId) {
   const access = await groupAccess(db, user, groupId);
   const [rows, members] = await Promise.all([groupTaskRepo.board(db, groupId), groupRepo.members(db, groupId)]);
-  const tags = await tagRepo.mapForTasks(db, rows.map((r) => r.task_id));
-  const collaborators = await groupTaskRepo.collaboratorsFor(db, rows.map((r) => r.id));
+  const [tags, collaborators] = await Promise.all([
+    tagRepo.mapForTasks(db, rows.map((r) => r.task_id)),
+    groupTaskRepo.collaboratorsFor(db, rows.map((r) => r.id)),
+  ]);
   return {
     project: {
       id: access.project.id,
@@ -97,8 +99,8 @@ export async function board(user, groupId) {
 }
 
 export async function detail(user, groupTaskId) {
-  const access = await groupTaskAccessById(db, user, groupTaskId);
   const row = await groupTaskRepo.findDetailed(db, groupTaskId);
+  const access = await groupTaskAccess(db, user, row);
   if (row.deleted_at) throw notFound("No s'ha trobat la tasca.");
 
   const [definition, tags, collaborators, members, comments, blockEvents, history] = await Promise.all([
@@ -305,9 +307,4 @@ export async function addComment(user, groupTaskId, body) {
     await groupTaskRepo.addHistory(t, { groupTaskId, actorId: user.id, eventType: 'comment_added', newValue: commentId });
   });
   return detail(user, groupTaskId);
-}
-
-export async function history(user, groupTaskId) {
-  await groupTaskAccessById(db, user, groupTaskId);
-  return groupTaskRepo.history(db, groupTaskId);
 }
