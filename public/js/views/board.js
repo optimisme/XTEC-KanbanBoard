@@ -455,23 +455,103 @@ export async function renderBoard(view, [groupId, openTaskId], { user, rerender 
     return el;
   }
 
-  function column(status) {
-    const tasks = board.tasks.filter((t) => t.status === status);
-    // "Finalitzat" lists tasks in the order they were completed (first one
-    // on top). Every other column keeps the global project order.
-    if (status === 'completed') {
-      tasks.sort((a, b) => new Date(a.completed_at) - new Date(b.completed_at) || a.position - b.position);
-    }
-    const el = h('section', { class: `column ${status}`, 'data-status': status, 'aria-label': STATUS_LABELS[status] },
-      h('div', { class: 'column-header' },
-        h('h2', {}, icon(status), STATUS_LABELS[status]),
-        h('span', { class: 'count', 'aria-label': `${tasks.length} tasques` }, String(tasks.length))),
-      tasks.length ? tasks.map(card) : h('div', { class: 'column-empty' }, 'Cap tasca'));
+  // The board is drawn once and then kept: a change only touches the cards it
+  // changes. The four columns stay for ever, and so does every card whose
+  // content is the same as the last time it was drawn, so a card that did not
+  // change keeps its element, its focus and whatever is animating on it.
+  const columns = new Map(STATUSES.map((status) => {
+    const countEl = h('span', { class: 'count' });
+    const headerEl = h('div', { class: 'column-header' }, h('h2', {}, icon(status), STATUS_LABELS[status]), countEl);
+    const el = h('section', { class: `column ${status}`, 'data-status': status, 'aria-label': STATUS_LABELS[status] }, headerEl);
+    return [status, { el, headerEl, countEl, emptyEl: h('div', { class: 'column-empty' }, 'Cap tasca'), count: null }];
+  }));
+  append(boardEl, [...columns.values()].map((col) => col.el));
+  const cards = new Map(); // task id -> { el, task, key }
+  // Everything a card shows, and whether it can be moved.
+  const cardKey = (task) => `${canEdit() ? 1 : 0}${JSON.stringify(task)}`;
 
-    return el;
+  function drawCards() {
+    // A card that is still right keeps its task object as well: the card's
+    // own listeners hold it, and it has to be the one the board knows.
+    board.tasks = board.tasks.map((task) => {
+      const known = cards.get(task.id);
+      return known && known.key === cardKey(task) ? known.task : task;
+    });
+    const shown = new Set(board.tasks.map((task) => task.id));
+    for (const [id, known] of cards) {
+      if (shown.has(id)) continue;
+      known.el.remove();
+      cards.delete(id);
+    }
+
+    for (const [status, col] of columns) {
+      const tasks = board.tasks.filter((t) => t.status === status);
+      // "Finalitzat" lists tasks in the order they were completed (first one
+      // on top). Every other column keeps the global project order.
+      if (status === 'completed') {
+        tasks.sort((a, b) => new Date(a.completed_at) - new Date(b.completed_at) || a.position - b.position);
+      }
+      if (col.count !== tasks.length) {
+        col.count = tasks.length;
+        col.countEl.textContent = String(tasks.length);
+        col.countEl.setAttribute('aria-label', `${tasks.length} tasques`);
+      }
+
+      const wanted = tasks.map((task) => {
+        const known = cards.get(task.id);
+        // A card left where it was dropped is still lifted: it is drawn again
+        // (in its place, from where it glides), unless it is being carried.
+        const carried = drag && known && drag.el === known.el;
+        if (known && known.task === task && known.key === cardKey(task) && (carried || !known.el.classList.contains('lifted'))) {
+          return known.el;
+        }
+        const el = card(task);
+        cards.set(task.id, { el, task, key: cardKey(task) });
+        if (known) {
+          // Whoever was on the old card with the keyboard stays on the task.
+          const focused = known.el.contains(document.activeElement);
+          known.el.remove();
+          if (focused) setTimeout(() => el.isConnected && el.querySelector('.task-title').focus(), 0);
+        }
+        return el;
+      });
+
+      // Only what is out of place is moved; what does not belong goes away
+      // (the copy left by a finished drag, the "no tasks" note).
+      let last = col.headerEl;
+      for (const el of wanted.length ? wanted : [col.emptyEl]) {
+        if (last.nextSibling !== el) last.after(el);
+        last = el;
+      }
+      while (last.nextSibling) {
+        const extra = last.nextSibling;
+        // The copy that keeps the place of the card being carried stays.
+        if (drag && extra === drag.ghost) {
+          last = extra;
+        } else {
+          extra.remove();
+        }
+      }
+    }
   }
 
+  let infoKey = null;
   function draw() {
+    drawCards();
+    if (landed !== null) {
+      const cardEl = boardEl.querySelector(`.task-card[data-task="${landed.id}"]`);
+      if (cardEl) land(cardEl, landed);
+      landed = null;
+    }
+    paintRemote();
+    // The line about the group changes far less often than the cards.
+    const key = JSON.stringify([board.group, board.members, board.access, canEdit()]);
+    if (key === infoKey) return;
+    infoKey = key;
+    drawInfo();
+  }
+
+  function drawInfo() {
     const { group } = board;
     const canSetGithub = canEdit() && board.access !== 'teacher';
     const githubButton = h('button', { class: 'btn small', type: 'button' }, group.github_url ? 'Canvia' : 'Configura el repositori');
@@ -526,13 +606,6 @@ export async function renderBoard(view, [groupId, openTaskId], { user, rerender 
         canSetGithub ? webButton : null),
       peopleEl
     );
-    append(clear(boardEl), STATUSES.map(column));
-    if (landed !== null) {
-      const cardEl = boardEl.querySelector(`.task-card[data-task="${landed.id}"]`);
-      if (cardEl) land(cardEl, landed);
-      landed = null;
-    }
-    paintRemote();
   }
 
   // The project description, for students (staff read it in the project page).
