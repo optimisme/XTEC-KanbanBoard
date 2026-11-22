@@ -198,7 +198,15 @@ export async function renderBoard(view, [groupId, openTaskId], { user, rerender 
   }
 
   function lift(el, task, event) {
-    const box = el.getBoundingClientRect();
+    // The card keeps the size it has in its column: lifting only scales it.
+    // A card pressed with the mouse is already drawn bigger, so its size is
+    // read from the layout, not from what is on screen, and it is placed
+    // around the same centre.
+    const drawn = el.getBoundingClientRect();
+    const sized = getComputedStyle(el);
+    const width = parseFloat(sized.width);
+    const height = parseFloat(sized.height);
+    const box = { left: drawn.left + (drawn.width - width) / 2, top: drawn.top + (drawn.height - height) / 2, width, height };
     // The copy keeps the card's place in the column while the card itself
     // is carried above everything else.
     const ghost = el.cloneNode(true);
