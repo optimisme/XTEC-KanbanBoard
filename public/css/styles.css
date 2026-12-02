@@ -759,12 +759,12 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-equal { position: relative; height: 24px; margin-top: 3px; overflow: hidden; background: var(--surface-muted); border: 1px dashed var(--border-strong); border-radius: 0 0 5px 5px; }
 .share-equal > span { position: absolute; top: 0; bottom: 0; }
 /* The margin: light, with diagonal lines, so it is told apart without colour. */
-.share-zone, .share-zone-key { background: repeating-linear-gradient(45deg, rgba(95, 107, 122, 0.5) 0 2px, rgba(95, 107, 122, 0.14) 2px 7px); }
+.share-zone, .share-zone-key { background: repeating-linear-gradient(-45deg, rgba(95, 107, 122, 0.5) 0 2px, rgba(95, 107, 122, 0.14) 2px 7px); }
 .share-division { width: 0; border-left: 2px dashed var(--text); }
 .share-slot { transform: translateX(-50%); display: flex; align-items: center; padding: 0 5px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--text); background: var(--surface-muted); border-radius: 4px; top: 3px !important; bottom: 3px !important; }
 .share-key { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.85rem; }
 .share-zone-key { width: 16px; height: 12px; border-radius: 2px; border: 1px solid var(--border); flex: none; }
-.share-people { list-style: none; margin: 14px 0 0; padding: 0; }
+.share-people { list-style: none; margin: 28px 0 0; padding: 0; }
 .share-people li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
 .share-people li > span:nth-child(2) { flex: 1; min-width: 0; }
 .share-state { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--completed-bg); color: var(--completed); }
