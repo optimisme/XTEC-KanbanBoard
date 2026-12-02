@@ -199,40 +199,6 @@ function weeksCard(data, kindOf) {
     h('p', { class: 'muted week-note' }, 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar.'));
 }
 
-// Every student of the group side by side, for the teaching staff.
-function comparisonCard(data) {
-  if (!data.can_manage || data.students.length < 2) return null;
-  const jump = (student) => h('button', {
-    class: 'link-button',
-    type: 'button',
-    onClick: () => {
-      const target = document.getElementById(`stat-student-${student.id}`);
-      if (!target) return;
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      target.focus({ preventScroll: true });
-    },
-  }, student.name);
-  return card('Comparació per alumne',
-    h('div', { class: 'stat-compare-wrap' },
-      h('table', { class: 'stat-compare' },
-        h('thead', {}, h('tr', {},
-          h('th', { scope: 'col' }, 'Persona'),
-          h('th', { scope: 'col', class: 'num' }, 'Finalitzades'),
-          h('th', { scope: 'col', class: 'num' }, 'Hi ha participat'),
-          data.fair ? h('th', { scope: 'col', class: 'num' }, 'Part de la feina') : null,
-          data.fair ? h('th', { scope: 'col' }, 'Repartiment') : null)),
-        h('tbody', {}, data.students.map((student) => h('tr', {},
-          h('th', { scope: 'row' }, jump(student)),
-          h('td', { class: 'num' }, String(student.solved)),
-          h('td', { class: 'num' }, String(student.participated)),
-          data.fair ? h('td', { class: 'num' }, `${decimal.format(student.credit)} · ${percent(student.credit, data.fair.credited)}%`) : null,
-          data.fair
-            ? h('td', {}, student.share_state
-                ? h('span', { class: `share-state ${student.share_state}` }, SHARE_STATES[student.share_state])
-                : h('span', { class: 'muted' }, 'Encara és aviat'))
-            : null))))));
-}
-
 // ---- A student --------------------------------------------------------------------
 
 // One person of the group: `data` is the group they belong to.
@@ -334,7 +300,6 @@ function groupSection(data) {
 function groupPage(data, projectId) {
   return [
     groupSection(data),
-    comparisonCard(data),
     data.students.map((student) => studentSection(student, data, projectId)),
   ];
 }

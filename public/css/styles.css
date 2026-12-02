@@ -781,13 +781,6 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-part { display: flex; align-items: center; justify-content: center; min-height: 4px; border-radius: 3px 3px 0 0; font-size: 0.72rem; font-weight: 600; overflow: hidden; }
 .week-label { margin-top: 4px; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
 .week-note { margin: 10px 0 0; font-size: 0.85rem; }
-/* The table sits straight in its card, with no box of its own. */
-.stat-compare-wrap { overflow-x: auto; }
-/* The card of the comparison follows the group's cards at their distance. */
-.stats + .stat-card { margin-top: 16px; }
-.stat-compare { width: 100%; }
-.stat-compare .num { text-align: center; }
-.stat-compare tbody th { text-align: left; font-weight: 600; }
 .stat-balance { background: var(--surface); }
 
 /* Groups by labels: one hue, darker the more is finished. The grid is as
