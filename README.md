@@ -151,7 +151,7 @@ compta a totes dues.
 
 Així, el que han fet els membres d'un grup suma exactament les tasques que han
 finalitzat, i la *part equitativa* és aquest nombre dividit entre les persones
-del grup. Cada persona es compara amb aquesta part amb un marge del 15% (mai
+del grup. Cada persona es compara amb aquesta part amb un marge del 20% (mai
 menys d'una tasca), ningú amb menys de mitja tasca es considera equilibrat, i
 no es valora fins que hi ha, de mitjana, una tasca finalitzada per persona. El
 professorat hi veu tot el grup; cada alumne, la seva part al costat de la de la
@@ -180,8 +180,8 @@ les insígnies premien com es reparteix la feina, no qui va més de pressa.
 
 | Insígnia | El grup la té mentre… |
 |---|---|
-| 🙌 Tothom treballa | Ningú no ha fet menys feina de la que li tocaria a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). Tothom en té almenys mitja. |
-| ⚖️ Feina ben repartida | Ningú no ha fet més feina de la que li tocaria a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). |
+| 🙌 Tothom treballa | Ningú no ha fet menys feina de la que li tocaria a parts iguals, amb un marge del 20% (com a mínim, d'una tasca). Tothom en té almenys mitja. |
+| ⚖️ Feina ben repartida | Ningú no ha fet més feina de la que li tocaria a parts iguals, amb un marge del 20% (com a mínim, d'una tasca). |
 | 🧩 Polivalents | Cada persona ha intervingut en tasques finalitzades de, com a mínim, la meitat de les etiquetes que ha treballat el grup. |
 | 🧭 Autonomia | Cada persona ha fet pel seu compte, sense col·laboradors, almenys un terç de les tasques finalitzades en què ha intervingut. |
 

@@ -11,7 +11,7 @@
 //     worked on it. What each person has is their CREDIT, and the credits of
 //     a group add up to the tasks its members finished;
 //   - an EQUAL SHARE is that number divided by the members. Tasks are whole
-//     and groups are small, so a person is "balanced" inside a margin of 15%
+//     and groups are small, so a person is "balanced" inside a margin of 20%
 //     of the equal share and never less than one task, and nobody with less
 //     than half a task (one shared with somebody) is balanced. Nobody is
 //     judged until there is, on average, a finished task per person.
@@ -19,7 +19,7 @@ import { db } from '../db/pool.js';
 import * as statsRepo from '../repositories/statsRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 
-export const SHARE_TOLERANCE = 0.15;
+export const SHARE_TOLERANCE = 0.2;
 const MIN_CREDIT = 0.5;
 export const STAFF = 'staff';
 // Tasks without any tag get a row of their own, so every task shows somewhere.

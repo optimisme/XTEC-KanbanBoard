@@ -139,9 +139,9 @@ export async function project(user, projectId) {
   };
 }
 
-// One group, and below it each of its students. The teaching staff get every
-// member, by name. A student of the group gets the group with their own
-// credit next to that of the rest taken together, and below it only themself.
+// One group, and below it each of its students. The group is the same for
+// everybody who may see it, with every member by name. Below it the teaching
+// staff get each of its students, and a student only themself.
 export async function group(user, groupId) {
   const access = await groupAccess(db, user, groupId);
   assertVisible(access);
@@ -151,16 +151,12 @@ export async function group(user, groupId) {
   ]);
   const summary = summarize(tasks, members, labels);
 
-  // The people of the charts: everybody, or "me" and "the rest".
-  const REST = { id: null, name: 'Resta del grup' };
-  const shown = access.canManage ? members : [...members.filter((member) => member.id === user.id), REST];
-  const idsOf = (member) => (member.id === null ? members.filter((other) => other.id !== user.id).map((other) => other.id) : [member.id]);
   // `creditOf(id)` says what one person has in what is being presented.
-  const present = (creditOf) => shown.map((member) => ({
+  const present = (creditOf) => members.map((member) => ({
     id: member.id,
     name: member.name,
     is_me: member.id === user.id,
-    credit: round(idsOf(member).reduce((total, id) => total + creditOf(id), 0)),
+    credit: round(creditOf(member.id)),
   }));
 
   return {
@@ -182,8 +178,7 @@ export async function group(user, groupId) {
     },
     members: present((id) => summary.people.get(id).credit).map((member) => ({
       ...member,
-      // Not for several people together.
-      share_state: member.id === null || !summary.fair ? null : summary.fair.stateOf(summary.people.get(member.id).credit),
+      share_state: summary.fair ? summary.fair.stateOf(summary.people.get(member.id).credit) : null,
     })),
     labels: labels.map((label) => {
       const own = summary.byLabel.get(label.id);

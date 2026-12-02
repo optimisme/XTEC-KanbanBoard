@@ -79,12 +79,13 @@ test('what was finished each week, and whose it is', async () => {
   assert.deepEqual([week.members.map((m) => m.credit), week.staff], [[1.5, 0.5], 1]);
 });
 
-test('a student sees the group, the rest of it together, and only themself below', async () => {
+test('a student sees the group as it is, and only themself below', async () => {
   const stats = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
-  assert.deepEqual(stats.members.map((m) => [m.id, m.is_me, m.credit, m.share_state]), [[s.users.s1.id, true, 1.5, 'balanced'], [null, false, 0.5, null]]);
+  const staff = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
+  assert.deepEqual(stats.members.map((m) => [m.name, m.is_me, m.credit, m.share_state]), [['Student 1', true, 1.5, 'balanced'], ['Student 2', false, 0.5, 'balanced']]);
+  assert.deepEqual(stats.labels, staff.labels.map((one) => ({ ...one, members: one.members.map((m) => ({ ...m, is_me: m.name === 'Student 1' })) })));
+  assert.deepEqual(stats.weeks, staff.weeks);
   assert.deepEqual(stats.students.map((one) => [one.id, one.is_me, one.credit]), [[s.users.s1.id, true, 1.5]]);
-  assert.deepEqual(stats.weeks[0].members.map((m) => [m.id, m.credit]), [[s.users.s1.id, 1.5], [null, 0.5]]);
-  assert.ok(!JSON.stringify(stats).includes('Student 2'));
 });
 
 test('students see the statistics unless the project hides them', async () => {

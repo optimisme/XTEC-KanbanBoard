@@ -10,12 +10,12 @@ import { append, groupLabel, h, modal } from '../ui.js';
 const BADGES = {
   everyone: {
     icon: '🙌', title: 'Tothom treballa',
-    how: 'Ningú no ha finalitzat menys tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el mínim és 3. Una tasca feta entre dues persones compta mitja per a cadascuna, i tothom n\'ha de tenir almenys mitja.',
+    how: 'Ningú no ha finalitzat menys tasques de les que li tocarien a parts iguals, amb un marge del 20% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el mínim és 3. Una tasca feta entre dues persones compta mitja per a cadascuna, i tothom n\'ha de tenir almenys mitja.',
     why: 'En un equip ningú no es queda mirant: tothom hi aporta feina acabada.',
   },
   balanced: {
     icon: '⚖️', title: 'Feina ben repartida',
-    how: 'Ningú no ha finalitzat més tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el màxim és 5. Una tasca feta entre dues persones compta mitja per a cadascuna.',
+    how: 'Ningú no ha finalitzat més tasques de les que li tocarien a parts iguals, amb un marge del 20% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el màxim és 5. Una tasca feta entre dues persones compta mitja per a cadascuna.',
     why: 'La feina no recau sempre en les mateixes persones: es reparteix de manera equitativa.',
   },
   versatile: {
