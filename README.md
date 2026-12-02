@@ -139,7 +139,7 @@ grup i cada persona:
 El professorat les veu sempre. L'alumnat només si el projecte té activat
 *Mostra les estadístiques a l'alumnat* (ho està si no es canvia): llavors cada
 alumne hi arriba des del botó *Estadístiques* del seu tauler i hi veu les del
-seu grup, amb la resta del grup en conjunt, i a sota només les seves.
+seu grup tal com són, amb tots els membres, i a sota només les seves.
 
 **Com es compta.** A tot arreu (estadístiques i insígnies) es fa servir la
 mateixa unitat. Cada tasca finalitzada val una tasca, repartida a parts iguals
@@ -151,24 +151,10 @@ compta a totes dues.
 
 Així, el que han fet els membres d'un grup suma exactament les tasques que han
 finalitzat, i la *part equitativa* és aquest nombre dividit entre les persones
-del grup.
-
-Cada persona es compara amb aquesta part dins d'un **marge**: l'arrel quadrada
-de la part equitativa, arrodonida a mitja tasca i mai menys d'una. És, més o
-menys, el que les xifres es desvien per pur atzar quan tothom treballa igual:
-ample quan s'ha acabat poca feina i, en proporció, més estret a mesura que el
-projecte avança.
-
-| Part equitativa | Marge | Interval acceptat |
-|---|---|---|
-| 2,33 | ±1,5 | de 0,83 a 3,83 |
-| 4 | ±2 | de 2 a 6 |
-| 10 | ±3 | de 7 a 13 |
-| 20 | ±4,5 | de 15,5 a 24,5 |
-
-Ningú amb menys de mitja tasca es considera equilibrat, i no es valora fins
-que hi ha, de mitjana, una tasca finalitzada per persona. L'alumnat veu el
-repartiment del seu grup tal com és, amb tots els membres.
+del grup. Cada persona es compara amb aquesta part amb un marge del 20% (mai
+menys d'una tasca), ningú amb menys de mitja tasca es considera equilibrat, i
+no es valora fins que hi ha, de mitjana, una tasca finalitzada per persona.
+L'alumnat veu el repartiment del seu grup tal com és, amb tots els membres.
 
 ### Tasques bloquejades
 
@@ -193,13 +179,13 @@ les insígnies premien com es reparteix la feina, no qui va més de pressa.
 
 | Insígnia | El grup la té mentre… |
 |---|---|
-| 🙌 Tothom treballa | Ningú no ha fet menys feina de la que li tocaria a parts iguals, dins del marge. Tothom en té almenys mitja. |
-| ⚖️ Feina ben repartida | Ningú no ha fet més feina de la que li tocaria a parts iguals, dins del marge. |
+| 🙌 Tothom treballa | Ningú no ha fet menys feina de la que li tocaria a parts iguals, amb un marge del 20% (com a mínim, d'una tasca). Tothom en té almenys mitja. |
+| ⚖️ Feina ben repartida | Ningú no ha fet més feina de la que li tocaria a parts iguals, amb un marge del 20% (com a mínim, d'una tasca). |
 | 🧩 Polivalents | Cada persona ha intervingut en tasques finalitzades de, com a mínim, la meitat de les etiquetes que ha treballat el grup. |
 | 🧭 Autonomia | Cada persona ha fet pel seu compte, sense col·laboradors, almenys un terç de les tasques finalitzades en què ha intervingut. |
 
 Per exemple, amb 12 tasques finalitzades entre 3 persones en toquen 4 a
-cadascuna, el marge és de 2 i cada persona en pot tenir entre 2 i 6. Funciona igual per a grups
+cadascuna, i cada persona en pot tenir entre 3 i 5. Funciona igual per a grups
 d'una a sis persones.
 
 Es calculen sobre totes les tasques que el grup ha finalitzat fins ara, no

@@ -722,7 +722,8 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .stat-seg { flex: 0 0 auto; flex-basis: 0; min-width: 18px; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 
 .stat-legend { list-style: none; margin: 0; padding: 0; }
-.stat-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; color: var(--text-muted); font-size: 0.85rem; }
+/* Legends sit at the right edge of their card. */
+.stat-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 18px; margin-bottom: 6px; color: var(--text-muted); font-size: 0.85rem; }
 .stat-legend li { display: flex; align-items: center; gap: 6px; }
 .stat-key { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .stat-ring { width: 150px; height: 150px; flex: none; }
@@ -774,7 +775,7 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-number { display: none; }
 .share-axis { grid-column: 3; position: relative; height: 22px; border-top: 1px solid var(--border-strong); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .share-axis span { position: absolute; top: 3px; transform: translateX(-50%); }
-.share-key { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 0.85rem; }
+.stat-card > .share-key { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 10px 0 0; font-size: 0.85rem; }
 /* The key is small: its lines are closer, so enough of them fit to be seen. */
 .share-band-key { width: 18px; height: 12px; border-radius: 3px; border: 1px solid var(--border); flex: none; background: #eef0f3 repeating-linear-gradient(-45deg, rgba(95, 107, 122, 0.22) 0 1.5px, transparent 1.5px 4.5px); }
 .share-early { margin: 10px 0 0; }
@@ -788,9 +789,12 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
   .share-words { display: none; }
   .share-number { display: inline; }
 }
-.share-people { list-style: none; margin: 14px 0 0; padding: 0; }
-.share-people li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
-.share-people li > span:nth-child(2) { flex: 1; min-width: 0; }
+.share-people { list-style: none; margin: 4px 0 0; padding: 0; }
+/* What has no bar of its own is one more line of the legend: the same text,
+   at the right edge like the line of the margin above it. */
+.share-people li { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 2px 0; font-size: 0.85rem; color: var(--text-muted); }
+.share-people li > span:nth-child(2) { min-width: 0; }
+.share-people .stat-key { width: 18px; }
 .share-state { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--completed-bg); color: var(--completed); }
 .share-state.under, .share-state.over { background: var(--blocked-bg); color: var(--blocked); }
 

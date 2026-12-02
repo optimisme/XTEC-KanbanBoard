@@ -10,20 +10,16 @@
 //   - a finished task is worth ONE, shared in equal parts by the members who
 //     worked on it. What each person has is their CREDIT, and the credits of
 //     a group add up to the tasks its members finished;
-//   - an EQUAL SHARE is that number divided by the members. How far from it
-//     a person may be and still be "balanced" is the MARGIN: the square root
-//     of the equal share, to the nearest half task and never less than one.
-//     When everybody is as willing and tasks just fall to one or another, the
-//     counts drift apart by about that much by chance alone, so the margin is
-//     wide while little is finished (luck rules) and, in proportion, narrower
-//     the further the work goes (a gap is then more likely to be real).
-//     Nobody with less than half a task (one shared with somebody) is
-//     balanced, and nobody is judged until there is, on average, a finished
-//     task per person.
+//   - an EQUAL SHARE is that number divided by the members. Tasks are whole
+//     and groups are small, so a person is "balanced" inside a margin of 20%
+//     of the equal share and never less than one task, and nobody with less
+//     than half a task (one shared with somebody) is balanced. Nobody is
+//     judged until there is, on average, a finished task per person.
 import { db } from '../db/pool.js';
 import * as statsRepo from '../repositories/statsRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 
+export const SHARE_TOLERANCE = 0.2;
 const MIN_CREDIT = 0.5;
 export const STAFF = 'staff';
 // Tasks without any tag get a row of their own, so every task shows somewhere.
@@ -66,16 +62,13 @@ export function workOn(task, memberIds) {
   return { solver, people, finished, part: finished ? 1 / people.length : 0 };
 }
 
-// The margin around an equal share, in tasks.
-export const marginOf = (share) => Math.max(1, Math.round(Math.sqrt(share) * 2) / 2);
-
 // The equal share of some credits (a Map of person -> credit), the margin
 // around it and where a credit stands against them.
 export function equalShare(credits) {
   const size = credits.size;
   const credited = [...credits.values()].reduce((total, credit) => total + credit, 0);
   const share = size ? credited / size : 0;
-  const margin = marginOf(share);
+  const margin = Math.max(1, share * SHARE_TOLERANCE);
   const low = Math.max(share - margin, MIN_CREDIT);
   const high = share + margin;
   const measured = size > 0 && credited >= size;
