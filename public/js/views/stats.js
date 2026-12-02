@@ -116,6 +116,12 @@ function shareCard(data, kindOf) {
     name: mine && member.id !== null ? 'Tu' : member.name,
   })).filter((segment) => segment.value > 0);
   const amount = (value) => `${decimal.format(value)} ${value === 1 ? 'tasca' : 'tasques'}`;
+  // The margin, in tasks and as a part of the bar. A student only has one
+  // division of their own: the one where their segment ends.
+  const margin = Math.round((fair.high - fair.share) * 100) / 100;
+  const zoned = fair.measured && fair.credited > 0;
+  const reach = zoned ? (margin / fair.credited) * 100 : 0;
+  const divisions = Array.from({ length: mine ? 1 : fair.size - 1 }, (_, index) => ((index + 1) / fair.size) * 100);
 
   const sentence = (member) => {
     const gap = Math.round((member.credit - fair.share) * 10) / 10;
@@ -135,9 +141,22 @@ function shareCard(data, kindOf) {
         title: `${segment.name}: ${decimal.format(segment.value)}`,
         style: { 'flex-grow': String(segment.value) },
       }, `${segment.name} ${decimal.format(segment.value)}`))),
-    // The same length in equal parts, one per person of the group.
-    h('div', { class: 'share-equal', role: 'img', 'aria-label': `A parts iguals: ${decimal.format(fair.share)} per persona` },
-      Array.from({ length: fair.size }, () => h('span', {}, decimal.format(fair.share)))),
+    // The same length in equal parts, one per person of the group. Around
+    // each division, hatched, how far the real one may be and still count as
+    // balanced: where a segment of the bar above ends is compared with it.
+    // (It is exact for the first and the last person; whoever is in between
+    // depends on two divisions, and the sentences below say it exactly.)
+    h('div', {
+      class: 'share-equal',
+      role: 'img',
+      'aria-label': `A parts iguals: ${decimal.format(fair.share)} per persona${zoned ? `, amb un marge de ${amount(margin)}` : ''}`,
+    },
+      zoned ? divisions.map((at) => h('span', { class: 'share-zone', style: { left: `${Math.max(0, at - reach)}%`, width: `${Math.min(100, at + reach) - Math.max(0, at - reach)}%` } })) : null,
+      Array.from({ length: fair.size - 1 }, (_, index) => h('span', { class: 'share-division', style: { left: `${((index + 1) / fair.size) * 100}%` } })),
+      Array.from({ length: fair.size }, (_, index) => h('span', { class: 'share-slot', style: { left: `${((index + 0.5) / fair.size) * 100}%` } }, decimal.format(fair.share)))),
+    zoned
+      ? h('p', { class: 'muted share-key' }, h('span', { class: 'share-zone-key', 'aria-hidden': 'true' }), `Marge acceptat al voltant de cada divisió (±${amount(margin)})`)
+      : null,
     fair.measured
       ? h('ul', { class: 'share-people' }, own.map((member) => h('li', {},
           h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
