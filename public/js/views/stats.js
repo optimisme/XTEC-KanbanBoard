@@ -216,14 +216,13 @@ function projectSection(data) {
             h('tr', {},
               h('th', { scope: 'row', class: 'stat-grid-group' },
                 h('div', { class: 'group-cell' },
-                  h('div', {},
-                    h('div', {}, groupLabel(group.group_number, group.name)),
-                    h('div', { class: 'muted' }, group.members.map((member) => member.name).join(', '))),
+                  h('strong', {}, groupLabel(group.group_number, group.name)),
                   h('a', {
-                    class: 'btn small',
+                    class: 'btn tiny',
                     href: `#/projects/${data.project.id}/stats/group/${group.id}`,
                     'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}`,
-                  }, 'Estadístiques'))),
+                  }, 'Estadístiques'),
+                  h('small', { class: 'group-cell-people muted' }, group.members.map((member) => member.name).join(', ')))),
               h('td', { class: `num stat-heat ${heat(group.percent)}`, title: `${group.status.completed} de ${group.total}` }, `${group.percent}%`),
               data.labels.map((label) => {
                 const cell = group.labels[label.id];

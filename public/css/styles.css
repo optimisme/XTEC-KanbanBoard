@@ -475,15 +475,16 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 }
 .matrix thead th .col-num { display: block; margin-top: 6px; }
 .matrix .group-head {
-  position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 230px; max-width: 300px;
+  position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 200px; max-width: 340px;
   text-align: left; white-space: normal; font-weight: 400;
 }
 .matrix thead .group-head { z-index: 3; background: var(--strip); }
-/* A group in the first column of a grid: its name and people, and at the top
-   right the button that opens it. */
-.group-cell { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.group-cell > div { min-width: 0; }
-.group-cell .btn { flex: none; }
+/* A group in the first column of a grid: its name with, at the top right,
+   the small button that opens it, and below them its people across the whole
+   cell, so they only take a second line when they really do not fit. */
+.group-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
+.group-cell-people { grid-column: 1 / -1; font-weight: 400; }
+.btn.tiny { padding: 1px 8px; min-height: 22px; font-size: 0.75rem; border-radius: 6px; }
 .matrix .group-head strong { display: block; color: var(--text); font-size: 0.9rem; }
 .matrix .group-head small { font-size: 0.78rem; }
 .cell {
@@ -763,10 +764,11 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 }
 .stat-grid .num { text-align: center; min-width: 96px; }
 .stat-grid .num .chip { max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-.stat-grid .stat-grid-group { position: sticky; left: 0; z-index: 1; min-width: 270px; max-width: 340px; white-space: normal; background: var(--surface); border-right: 1px solid var(--border); }
+.stat-grid .stat-grid-group { position: sticky; left: 0; z-index: 1; min-width: 220px; max-width: 340px; white-space: normal; background: var(--surface); border-right: 1px solid var(--border); }
 .stat-grid thead .stat-grid-group { z-index: 3; background: var(--strip); }
 .stat-grid tbody th { font-weight: 600; }
 .stat-grid tbody th .muted { font-weight: 400; font-size: 0.85rem; }
+.stat-grid tbody th strong { font-weight: 600; }
 .stat-heat { font-weight: 600; border-left: 2px solid var(--surface); }
 .heat-0 { background: #f3f6fb; color: #46505c; }
 .heat-1 { background: #dbe8fb; color: #173a8c; }

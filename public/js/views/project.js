@@ -561,10 +561,9 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
             h('tbody', {}, matrix.groups.map((group) => h('tr', {},
               h('th', { class: 'group-head', scope: 'row' },
                 h('div', { class: 'group-cell' },
-                  h('div', {},
-                    h('strong', {}, groupLabel(group.group_number, group.name)),
-                    h('small', {}, group.students.map((s) => s.name).join(', '))),
-                  h('a', { class: 'btn small', href: `#/groups/${group.id}`, 'aria-label': `Kanban del ${groupLabel(group.group_number, group.name)}` }, 'Kanban'))),
+                  h('strong', {}, groupLabel(group.group_number, group.name)),
+                  h('a', { class: 'btn tiny', href: `#/groups/${group.id}`, 'aria-label': `Taulell del ${groupLabel(group.group_number, group.name)}` }, 'Taulell'),
+                  h('small', { class: 'group-cell-people' }, group.students.map((s) => s.name).join(', ')))),
               matrix.tasks.map((t) => {
                 const cell = group.cells[t.id];
                 const label = `${groupLabel(group.group_number, group.name)} · ${t.title}: ${STATUS_LABELS[cell.status]}${cell.responsible_name ? ` (${cell.responsible_name})` : ''}`;
