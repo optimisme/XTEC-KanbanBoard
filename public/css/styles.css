@@ -801,7 +801,8 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 /* Tasks finished per week: a column per week, split by who finished them. */
 .week-chart { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding-top: 4px; }
 .week-col { flex: 1 0 34px; max-width: 64px; display: flex; flex-direction: column; align-items: stretch; }
-.week-total { height: 18px; text-align: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The total of a week, clear of the first person of its column. */
+.week-total { height: 18px; margin-bottom: 8px; text-align: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* From the top, the people in the order they have in the card of the shared
    work (the list of the group). */
 .week-stack { height: 130px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; border-bottom: 2px solid var(--border-strong); }
