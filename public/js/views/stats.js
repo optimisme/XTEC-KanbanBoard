@@ -10,7 +10,6 @@ import { followProjects } from '../realtime.js';
 import { append, groupLabel, h, tagChip } from '../ui.js';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
-const tasks = (n) => `${decimal.format(n)} ${n === 1 ? 'tasca' : 'tasques'}`;
 // Parts of a task, the way they are written here: "3,5".
 const decimal = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 });
 const signed = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
@@ -100,71 +99,96 @@ const card = (title, ...content) => h('section', { class: 'card stat-card' }, h(
 const SHARED_NOTE = 'Una tasca feta entre dues persones compta mitja per a cadascuna.';
 const SHARE_STATES = { under: 'Per sota', balanced: 'Equilibrat', over: 'Per sobre' };
 
-// How the finished work was shared out, over the same length cut in equal
-// parts: who did more or less than their part shows by comparing the two.
-// Below, the same in words for each person. `kindOf` gives each person the
-// colour they have in the other charts. The teaching staff get everybody; a
-// student gets themself next to the rest of the group.
-function shareCard(data, kindOf) {
+// The card of the shared work. At the top right, a ring with the part of
+// every task of the project that each person has finished, next to what the
+// teaching staff finished and what is left. Then how the finished work was
+// shared out, over the same length cut in equal parts: who did more or less
+// than their part shows by comparing the two. Below, each person in words.
+// `kindOf` gives each person the colour they have in the other charts, and
+// `jump` (for the teaching staff) a name that leads to their part of the
+// page. The teaching staff get everybody; a student gets themself next to the
+// rest of the group. A group of one has nothing to share out: it gets the
+// ring and its line only.
+function shareCard(data, kindOf, { ringSegments, jump }) {
   const { fair } = data;
-  if (!fair) return null;
   const mine = !data.can_manage;
+  const finished = data.status.completed;
   const own = data.members.filter((member) => member.id !== null);
-  const known = own.reduce((total, member) => total + member.credit, 0);
-  const segments = data.members.map((member) => ({
-    // The rest of the group together: what is left of the whole.
-    value: member.id === null ? Math.max(0, fair.credited - known) : member.credit,
-    kind: kindOf.get(member.id),
-    name: mine && member.id !== null ? 'Tu' : member.name,
-  })).filter((segment) => segment.value > 0);
   const amount = (value) => `${decimal.format(value)} ${value === 1 ? 'tasca' : 'tasques'}`;
+  // What somebody has, as a number of tasks and as a part of all of them.
+  const figures = (value) => `${amount(value)} (${percent(value, data.total)}%)`;
+  const labelOf = (member) => (mine && member.id !== null ? 'Tu' : member.name);
+
+  const segments = data.members
+    .map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: labelOf(member) }))
+    .filter((segment) => segment.value > 0);
   // The margin, in tasks and as a part of the bar. A student only has one
   // division of their own: the one where their segment ends.
-  const margin = Math.round((fair.high - fair.share) * 100) / 100;
-  const zoned = fair.measured && fair.credited > 0;
+  const margin = fair ? Math.round((fair.high - fair.share) * 100) / 100 : 0;
+  const zoned = Boolean(fair) && fair.measured && fair.credited > 0;
   const reach = zoned ? (margin / fair.credited) * 100 : 0;
-  const divisions = Array.from({ length: mine ? 1 : fair.size - 1 }, (_, index) => ((index + 1) / fair.size) * 100);
+  const divisions = fair ? Array.from({ length: mine ? 1 : fair.size - 1 }, (_, index) => ((index + 1) / fair.size) * 100) : [];
 
+  // "has done 1,3 tasks less than their part", once the group is being judged.
   const sentence = (member) => {
+    if (!fair || !fair.measured || member.id === null) return '';
     const gap = Math.round((member.credit - fair.share) * 10) / 10;
-    const [has, their] = mine ? ['Has', 'teva'] : [`${member.name} ha`, 'seva'];
-    if (gap === 0) return `${has} fet just la ${their} part`;
-    return `${has} fet ${amount(Math.abs(gap))} ${gap > 0 ? 'més' : 'menys'} que la ${their} part`;
+    const [has, their] = mine ? ['has', 'teva'] : ['ha', 'seva'];
+    if (gap === 0) return ` ${has} fet just la ${their} part`;
+    return ` ${has} fet ${amount(Math.abs(gap))} ${gap > 0 ? 'més' : 'menys'} que la ${their} part`;
   };
+  const row = (kind, name, value, rest = '', state = null) => h('li', {},
+    h('span', { class: `stat-key ${kind}`, 'aria-hidden': 'true' }),
+    h('span', {}, name, `: ${figures(value)}`, rest),
+    state ? h('span', { class: `share-state ${state}` }, SHARE_STATES[state]) : null);
 
   return card('Repartiment de la feina',
-    h('p', { class: 'share-total' },
-      `${decimal.format(fair.credited)} ${fair.credited === 1 ? 'tasca finalitzada' : 'tasques finalitzades'} entre ${fair.size} persones `,
-      `(equitatiu serien ${decimal.format(fair.share)})`),
-    h('p', { class: 'muted share-caption' }, "Com s'ha repartit"),
-    h('div', { class: 'share-bar', role: 'img', 'aria-label': segments.map((segment) => `${segment.name}: ${decimal.format(segment.value)}`).join(', ') || 'Cap tasca finalitzada' },
-      segments.map((segment) => h('span', {
-        class: `stat-seg ${segment.kind}`,
-        title: `${segment.name}: ${decimal.format(segment.value)}`,
-        style: { 'flex-grow': String(segment.value) },
-      }, `${segment.name} ${decimal.format(segment.value)}`))),
-    // The same length in equal parts, one per person of the group. Around
-    // each division, hatched, how far the real one may be and still count as
-    // balanced: where a segment of the bar above ends is compared with it.
-    // (It is exact for the first and the last person; whoever is in between
-    // depends on two divisions, and the sentences below say it exactly.)
-    h('div', {
-      class: 'share-equal',
-      role: 'img',
-      'aria-label': `A parts iguals: ${decimal.format(fair.share)} per persona${zoned ? `, amb un marge de ${amount(margin)}` : ''}`,
-    },
-      zoned ? divisions.map((at) => h('span', { class: 'share-zone', style: { left: `${Math.max(0, at - reach)}%`, width: `${Math.min(100, at + reach) - Math.max(0, at - reach)}%` } })) : null,
-      Array.from({ length: fair.size - 1 }, (_, index) => h('span', { class: 'share-division', style: { left: `${((index + 1) / fair.size) * 100}%` } })),
-      Array.from({ length: fair.size }, (_, index) => h('span', { class: 'share-slot', style: { left: `${((index + 0.5) / fair.size) * 100}%` } }, decimal.format(fair.share)))),
-    zoned
-      ? h('p', { class: 'muted share-key' }, h('span', { class: 'share-zone-key', 'aria-hidden': 'true' }), `Marge acceptat al voltant de cada divisió (±${amount(margin)})`)
-      : null,
-    fair.measured
-      ? h('ul', { class: 'share-people' }, own.map((member) => h('li', {},
-          h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
-          h('span', {}, sentence(member)),
-          member.share_state ? h('span', { class: `share-state ${member.share_state}` }, SHARE_STATES[member.share_state]) : null)))
-      : h('p', { class: 'muted' }, 'Encara és aviat per valorar-ho: cal, de mitjana, una tasca finalitzada per persona.'));
+    h('div', { class: 'share-head' },
+      h('div', {},
+        fair
+          ? h('p', { class: 'share-total' },
+              `${decimal.format(fair.credited)} ${fair.credited === 1 ? 'tasca finalitzada' : 'tasques finalitzades'} entre ${fair.size} persones `,
+              `(equitatiu serien ${decimal.format(fair.share)})`)
+          : null,
+        h('p', { class: 'muted' }, SHARED_NOTE, mine ? ' Hi veus la teva part i, plegada, la de la resta del grup.' : '')),
+      ring(ringSegments, data.total, `${percent(finished, data.total)}%`, `${finished} de ${data.total}`)),
+    fair ? [
+      h('p', { class: 'muted share-caption' }, "Com s'ha repartit"),
+      h('div', { class: 'share-bar', role: 'img', 'aria-label': segments.map((segment) => `${segment.name}: ${decimal.format(segment.value)}`).join(', ') || 'Cap tasca finalitzada' },
+        segments.map((segment) => h('span', {
+          class: `stat-seg ${segment.kind}`,
+          title: `${segment.name}: ${decimal.format(segment.value)}`,
+          style: { 'flex-grow': String(segment.value) },
+        }, `${segment.name} ${decimal.format(segment.value)}`))),
+      // The same length in equal parts, one per person of the group. Around
+      // each division, hatched, how far the real one may be and still count
+      // as balanced: where a segment of the bar above ends is compared with
+      // it. (It is exact for the first and the last person; whoever is in
+      // between depends on two divisions, and the lines below say it exactly.)
+      h('div', {
+        class: 'share-equal',
+        role: 'img',
+        'aria-label': `A parts iguals: ${decimal.format(fair.share)} per persona${zoned ? `, amb un marge de ${amount(margin)}` : ''}`,
+      },
+        zoned ? divisions.map((at) => h('span', { class: 'share-zone', style: { left: `${Math.max(0, at - reach)}%`, width: `${Math.min(100, at + reach) - Math.max(0, at - reach)}%` } })) : null,
+        Array.from({ length: fair.size - 1 }, (_, index) => h('span', { class: 'share-division', style: { left: `${((index + 1) / fair.size) * 100}%` } })),
+        Array.from({ length: fair.size }, (_, index) => h('span', { class: 'share-slot', style: { left: `${((index + 0.5) / fair.size) * 100}%` } }, decimal.format(fair.share)))),
+      zoned
+        ? h('p', { class: 'muted share-key' }, h('span', { class: 'share-zone-key', 'aria-hidden': 'true' }), `Marge acceptat al voltant de cada divisió (±${amount(margin)})`)
+        : null,
+    ] : null,
+    h('ul', { class: 'share-people' },
+      data.members.map((member) => row(
+        kindOf.get(member.id),
+        jump && member.id !== null ? jump(member) : labelOf(member),
+        member.credit,
+        sentence(member),
+        fair && fair.measured ? member.share_state : null)),
+      data.staff_solved ? row('who-staff', 'Finalitzades pel professorat', data.staff_solved) : null,
+      row('seg-none', 'Sense finalitzar', data.total - finished)),
+    fair && !fair.measured
+      ? h('p', { class: 'muted share-early' }, 'Encara és aviat per valorar el repartiment: cal, de mitjana, una tasca finalitzada per persona.')
+      : null);
 }
 
 // ---- Over time ----------------------------------------------------------------------
@@ -272,22 +296,7 @@ function groupSection(data) {
       ['Sense responsable', data.unassigned],
     ]),
     data.total === 0 ? h('div', { class: 'empty' }, 'Aquest projecte encara no té tasques.') : [
-      card('Qui ha finalitzat què',
-        h('p', { class: 'muted' }, SHARED_NOTE, data.can_manage ? '' : ' Hi veus la teva part i, plegada, la de la resta del grup.'),
-        h('div', { class: 'stat-split' },
-          ring(segments(data.members, data.staff_solved, open), data.total, `${percent(solved, data.total)}%`, `${solved} de ${data.total}`),
-          h('ul', { class: 'stat-people' },
-            data.members.map((member) => h('li', {},
-              h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
-              data.can_manage ? jump(member) : h('span', {}, nameOf(member)),
-              h('span', { class: 'muted' }, `${tasks(member.credit)} · ${percent(member.credit, data.total)}%`))),
-            data.staff_solved
-              ? h('li', {}, h('span', { class: 'stat-key who-staff', 'aria-hidden': 'true' }), h('span', {}, 'Finalitzades pel professorat'),
-                  h('span', { class: 'muted' }, `${tasks(data.staff_solved)} · ${percent(data.staff_solved, data.total)}%`))
-              : null,
-            h('li', {}, h('span', { class: 'stat-key seg-none', 'aria-hidden': 'true' }), h('span', {}, 'Sense finalitzar'),
-              h('span', { class: 'muted' }, `${tasks(open)} · ${percent(open, data.total)}%`))))),
-      shareCard(data, kindOf),
+      shareCard(data, kindOf, { ringSegments: segments(data.members, data.staff_solved, open), jump: data.can_manage ? jump : null }),
       weeksCard(data, kindOf),
       card('Finalitzat per etiqueta',
         h('p', { class: 'muted' }, 'Una tasca amb dues etiquetes compta a totes dues.'),

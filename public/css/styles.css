@@ -721,13 +721,10 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .stat-bar { display: flex; gap: 2px; height: 24px; border-radius: 5px; overflow: hidden; background: var(--surface-muted); }
 .stat-seg { flex: 0 0 auto; flex-basis: 0; min-width: 18px; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 
-.stat-legend, .stat-people { list-style: none; margin: 0; padding: 0; }
+.stat-legend { list-style: none; margin: 0; padding: 0; }
 .stat-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; color: var(--text-muted); font-size: 0.85rem; }
-.stat-legend li, .stat-people li { display: flex; align-items: center; gap: 6px; }
-.stat-people { display: grid; gap: 6px; font-size: 0.92rem; }
-.stat-people li { flex-wrap: wrap; }
+.stat-legend li { display: flex; align-items: center; gap: 6px; }
 .stat-key { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-.stat-split { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
 .stat-ring { width: 150px; height: 150px; flex: none; }
 .stat-arc { fill: none; stroke-width: 18; }
 .stat-ring-figure { font-size: 20px; font-weight: 600; text-anchor: middle; fill: var(--text); }
@@ -752,7 +749,16 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 /* The equal share: how the finished work was shared out and, right under
    it, the same length cut in equal parts. The state of each person is also
    written next to their sentence. */
-.share-total { margin: 0 0 12px; font-weight: 600; }
+/* What was finished and how it counts, with the ring at the top right. */
+.share-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 8px; }
+.share-head > div { min-width: 0; }
+.share-head p { margin: 0 0 6px; }
+.share-head .stat-ring { width: 118px; height: 118px; }
+.share-total { font-weight: 600; }
+.share-early { margin: 10px 0 0; }
+@media (max-width: 560px) {
+  .share-head { flex-direction: column-reverse; align-items: center; }
+}
 .share-caption { margin: 0 0 6px; font-size: 0.85rem; }
 .share-bar { display: flex; gap: 2px; height: 30px; border-radius: 5px 5px 0 0; overflow: hidden; background: var(--surface-muted); }
 .share-bar .stat-seg { font-size: 0.82rem; padding: 0 6px; text-overflow: ellipsis; }
