@@ -751,28 +751,37 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-total { margin: 0 0 4px; font-weight: 600; }
 .share-body { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 12px; }
 .share-body .stat-ring { width: 140px; height: 140px; margin: 0 auto; }
-.share-chart { flex: 1 1 420px; min-width: 0; display: grid; grid-template-columns: minmax(80px, 170px) minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
-.share-top { grid-column: 2; position: relative; height: 40px; }
+/* Name, how far from the equal part (in words) and what that means, then the
+   bar: the bars are a narrow chart that ends next to the ring. */
+.share-chart { flex: 1 1 520px; min-width: 0; display: grid; grid-template-columns: minmax(80px, 170px) minmax(0, 1fr) minmax(150px, 280px); column-gap: 14px; align-items: center; }
+.share-top { grid-column: 3; position: relative; height: 40px; }
 .share-top > span { position: absolute; bottom: 4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap; font-size: 0.8rem; line-height: 1.3; color: var(--text-muted); }
 .share-top strong { color: var(--text); font-size: 0.88rem; }
-.share-plot { grid-column: 2; position: relative; align-self: stretch; }
-.share-band { position: absolute; top: 0; bottom: 0; z-index: 0; background: #e3e7ec; border-radius: 5px; }
+.share-plot { grid-column: 3; position: relative; align-self: stretch; }
+.share-band { position: absolute; top: 0; bottom: 0; z-index: 0; background: #e3e7ec; }
 /* The line goes over the bars, the band under them. */
 .share-ideal { position: absolute; top: 0; bottom: 0; z-index: 2; width: 0; border-left: 2px dashed var(--text); margin-left: -1px; }
 .share-name { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.share-cell { grid-column: 2; position: relative; z-index: 1; height: 40px; display: flex; align-items: center; }
+.share-cell { grid-column: 3; position: relative; z-index: 1; height: 40px; display: flex; align-items: center; }
 .share-fill { height: 24px; min-width: 26px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: flex-end; border-radius: 5px; font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.share-figure { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.share-axis { grid-column: 2; position: relative; height: 22px; border-top: 1px solid var(--border-strong); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.share-figure { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Never cut: it takes a second line when the card is narrow. */
+.share-words { min-width: 0; white-space: normal; line-height: 1.25; color: var(--text-muted); font-size: 0.9rem; }
+.share-number { display: none; }
+.share-axis { grid-column: 3; position: relative; height: 22px; border-top: 1px solid var(--border-strong); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .share-axis span { position: absolute; top: 3px; transform: translateX(-50%); }
 .share-key { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 0.85rem; }
 .share-band-key { width: 16px; height: 12px; border-radius: 3px; background: #e3e7ec; border: 1px solid var(--border); flex: none; }
 .share-early { margin: 10px 0 0; }
 @media (max-width: 640px) {
+  /* Narrow: each row is taller, with the name over its bar. */
   .share-chart { grid-template-columns: minmax(0, 1fr) auto; }
-  .share-name { grid-column: 1 / -1; margin-top: 6px; }
+  .share-name { grid-column: 1 / -1; align-self: start; position: relative; z-index: 3; padding-top: 4px; font-size: 0.9rem; }
   .share-top, .share-plot, .share-cell, .share-axis { grid-column: 1; }
-  .share-figure { grid-column: 2; }
+  .share-cell { height: 62px; align-items: flex-end; padding-bottom: 6px; box-sizing: border-box; }
+  .share-figure { grid-column: 2; align-self: end; margin: 0 0 8px; }
+  .share-words { display: none; }
+  .share-number { display: inline; }
 }
 .share-people { list-style: none; margin: 14px 0 0; padding: 0; }
 .share-people li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }

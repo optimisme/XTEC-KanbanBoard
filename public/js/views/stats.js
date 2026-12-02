@@ -127,6 +127,15 @@ function shareCard(data, kindOf, { ringSegments, jump, nameOf }) {
   const ticks = [];
   for (let value = 0; value <= top; value += step) ticks.push(value);
   const rows = data.members.length;
+  // What somebody has and how far that is from the equal part, in a few
+  // words: "7 tasques (10%), 1,33 per sota".
+  const words = (member) => {
+    const gap = fair ? Math.round((member.credit - fair.share) * 100) / 100 : 0;
+    // Exactly the equal part (or nothing to compare with): the figures say it all.
+    if (gap === 0) return figures(member.credit);
+    return `${figures(member.credit)}, ${precise.format(Math.abs(gap))} ${gap > 0 ? 'per sobre' : 'per sota'}`;
+  };
+
   const inRow = (row) => ({ 'grid-row': String(row) });
 
   const chart = h('div', { class: 'share-chart' },
@@ -151,7 +160,9 @@ function shareCard(data, kindOf, { ringSegments, jump, nameOf }) {
         h('div', { class: 'share-cell', style: inRow(index + 2), role: 'img', 'aria-label': said, title: said },
           h('span', { class: `share-fill ${kindOf.get(member.id)}`, style: { width: at(member.credit) } }, decimal.format(member.credit))),
         h('div', { class: 'share-figure', style: inRow(index + 2) },
-          fair ? h('span', {}, signedPrecise.format(gap)) : null,
+          // In words where there is room, as a number where there is not.
+          h('span', { class: 'share-words' }, words(member)),
+          fair ? h('span', { class: 'share-number' }, signedPrecise.format(gap)) : null,
           state ? h('span', { class: `share-state ${state}` }, SHARE_STATES[state]) : null),
       ];
     }),
