@@ -66,11 +66,33 @@ function fairShare(people) {
   return { size, credited: round(credited), share: round(share), low: round(Math.max(0, share - margin)), high: round(share + margin), measured, stateOf };
 }
 
+// Every week from the first one with a finished task to the current one (the
+// last MAX_WEEKS of them), also those in which nothing was finished.
+function timeline(weeks) {
+  if (weeks.size === 0) return [];
+  const first = [...weeks.keys()].sort()[0];
+  const list = [];
+  for (let at = Date.parse(first); at <= Date.parse(weekOf(Date.now())); at += 7 * DAY_MS) {
+    const week = new Date(at).toISOString().slice(0, 10);
+    list.push({ week, solvers: weeks.get(week) || new Map() });
+  }
+  return list.slice(-MAX_WEEKS);
+}
+
 // Who a finished task counts for: a member's id, STAFF, or null (not finished).
 function solverOf(task, memberIds) {
   if (task.status !== 'completed') return null;
   if (memberIds.has(task.completed_by)) return task.completed_by;
   return memberIds.has(task.responsible_user_id) ? task.responsible_user_id : STAFF;
+}
+
+// The Monday (UTC) of the week a moment belongs to, as "YYYY-MM-DD".
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_WEEKS = 16;
+function weekOf(moment) {
+  const date = new Date(moment);
+  const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return new Date(monday).toISOString().slice(0, 10);
 }
 
 const emptyStatus = () => ({ pending: 0, in_progress: 0, blocked: 0, completed: 0 });
@@ -79,12 +101,14 @@ const emptyStatus = () => ({ pending: 0, in_progress: 0, blocked: 0, completed: 
 // took part in, and the same under each label.
 function summarize(tasks, members, labels) {
   const memberIds = new Set(members.map((member) => member.id));
-  const person = () => ({ solved: 0, participated: 0, solo: 0, credit: 0 });
+  const person = () => ({ solved: 0, participated: 0, credit: 0 });
   const people = new Map(members.map((member) => [member.id, person()]));
   const byLabel = new Map(labels.map((label) => [label.id, {
     total: 0, staff: 0, active: 0, pending: 0, people: new Map(members.map((member) => [member.id, person()])),
   }]));
   const status = emptyStatus();
+  // Per week: who finished the tasks that are finished now.
+  const weeks = new Map();
   let staff = 0;
   let unassigned = 0;
 
@@ -98,14 +122,16 @@ function summarize(tasks, members, labels) {
       for (const id of involved) {
         const entry = one(id);
         if (id !== solver) entry.participated += 1;
-        else {
-          entry.solved += 1;
-          if (task.collaborators.length === 0) entry.solo += 1;
-        }
+        else entry.solved += 1;
       }
     };
     count((id) => people.get(id));
     if (typeof solver === 'number') for (const id of involved) people.get(id).credit += 1 / involved.size;
+    if (solver !== null && task.completed_at) {
+      const week = weekOf(task.completed_at);
+      if (!weeks.has(week)) weeks.set(week, new Map());
+      weeks.get(week).set(solver, (weeks.get(week).get(solver) || 0) + 1);
+    }
     for (const tagId of task.tags) {
       const label = byLabel.get(tagId);
       if (!label) continue;
@@ -116,7 +142,7 @@ function summarize(tasks, members, labels) {
       count((id) => label.people.get(id));
     }
   }
-  return { total: tasks.length, status, staff, unassigned, people, byLabel, fair: fairShare(people) };
+  return { total: tasks.length, status, staff, unassigned, people, byLabel, fair: fairShare(people), weeks: timeline(weeks) };
 }
 
 const publicProject = (project) => ({
@@ -155,6 +181,12 @@ export async function project(user, projectId) {
       total: summary.total,
       status: summary.status,
       percent: summary.total ? Math.round((summary.status.completed / summary.total) * 100) : 0,
+      // How the finished work is shared out: how many members are outside
+      // the margin of an equal part (null for a group of one).
+      balance: summary.fair && {
+        measured: summary.fair.measured,
+        outside: [...summary.people.values()].filter((person) => ['under', 'over'].includes(summary.fair.stateOf(person.credit))).length,
+      },
       labels: Object.fromEntries([...summary.byLabel].map(([id, label]) => [id, {
         total: label.total,
         solved: label.total - label.active - label.pending,
@@ -186,8 +218,9 @@ export async function group(user, groupId) {
   // The people of the charts: everybody, or "me" and "the rest".
   const REST = { id: null, name: 'Resta del grup' };
   const shown = access.canManage ? members : [...members.filter((member) => member.id === user.id), REST];
+  const idsOf = (member) => (member.id === null ? members.filter((other) => other.id !== user.id).map((other) => other.id) : [member.id]);
   const present = (people) => shown.map((member) => {
-    const ids = member.id === null ? members.filter((other) => other.id !== user.id).map((other) => other.id) : [member.id];
+    const ids = idsOf(member);
     return {
       id: member.id,
       name: member.name,
@@ -224,6 +257,12 @@ export async function group(user, groupId) {
       const own = summary.byLabel.get(label.id);
       return { ...label, total: own.total, staff_solved: own.staff, active: own.active, pending: own.pending, members: present(own.people) };
     }),
+    // Tasks finished per week, by who finished them.
+    weeks: summary.weeks.map(({ week, solvers }) => ({
+      week,
+      staff: solvers.get(STAFF) || 0,
+      members: shown.map((member) => ({ id: member.id, solved: idsOf(member).reduce((total, id) => total + (solvers.get(id) || 0), 0) })),
+    })),
     students: members.filter((member) => access.canManage || member.id === user.id).map((member) => {
       const own = summary.people.get(member.id);
       return {
@@ -232,8 +271,6 @@ export async function group(user, groupId) {
         is_me: member.id === user.id,
         solved: own.solved,
         participated: own.participated,
-        involved: own.solved + own.participated,
-        solo: own.solo,
         credit: round(own.credit),
         share_state: summary.fair ? summary.fair.stateOf(own.credit) : null,
         labels: labels.map((label) => {

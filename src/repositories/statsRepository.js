@@ -4,7 +4,7 @@
 
 export function groupTasks(db, projectId, groupId = null) {
   return db.query(
-    `SELECT gt.id, gt.group_id, gt.task_id, gt.status, gt.responsible_user_id, gt.completed_by
+    `SELECT gt.id, gt.group_id, gt.task_id, gt.status, gt.responsible_user_id, gt.completed_by, gt.completed_at
        FROM group_tasks gt
        JOIN task_definitions td ON td.id = gt.task_id AND td.deleted_at IS NULL
       WHERE gt.project_id = ? AND (? IS NULL OR gt.group_id = ?)`,

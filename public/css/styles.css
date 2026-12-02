@@ -759,7 +759,9 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-equal { position: relative; height: 24px; margin-top: 3px; overflow: hidden; background: var(--surface-muted); border: 1px dashed var(--border-strong); border-radius: 0 0 5px 5px; }
 .share-equal > span { position: absolute; top: 0; bottom: 0; }
 /* The margin: light, with diagonal lines, so it is told apart without colour. */
-.share-zone, .share-zone-key { background: repeating-linear-gradient(-45deg, rgba(95, 107, 122, 0.5) 0 2px, rgba(95, 107, 122, 0.14) 2px 7px); }
+/* Only the lines are drawn: between them the grey of the strip shows through. */
+.share-zone, .share-zone-key { background: repeating-linear-gradient(-45deg, rgba(95, 107, 122, 0.5) 0 2px, transparent 2px 7px); }
+.share-zone-key { background-color: var(--surface-muted); }
 .share-division { width: 0; border-left: 2px dashed var(--text); }
 .share-slot { transform: translateX(-50%); display: flex; align-items: center; padding: 0 5px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--text); background: var(--surface-muted); border-radius: 4px; top: 3px !important; bottom: 3px !important; }
 .share-key { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.85rem; }
@@ -770,6 +772,23 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-state { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--completed-bg); color: var(--completed); }
 .share-state.under, .share-state.over { background: var(--blocked-bg); color: var(--blocked); }
 .share-note { margin: 10px 0 0; font-size: 0.85rem; }
+
+/* Tasks finished per week: a column per week, split by who finished them. */
+.week-chart { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding-top: 4px; }
+.week-col { flex: 1 0 34px; max-width: 64px; display: flex; flex-direction: column; align-items: stretch; }
+.week-total { height: 18px; text-align: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.week-stack { height: 130px; display: flex; flex-direction: column-reverse; gap: 2px; border-bottom: 2px solid var(--border-strong); }
+.week-part { display: flex; align-items: center; justify-content: center; min-height: 4px; border-radius: 3px 3px 0 0; font-size: 0.72rem; font-weight: 600; overflow: hidden; }
+.week-label { margin-top: 4px; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+.week-note { margin: 10px 0 0; font-size: 0.85rem; }
+/* The table sits straight in its card, with no box of its own. */
+.stat-compare-wrap { overflow-x: auto; }
+/* The card of the comparison follows the group's cards at their distance. */
+.stats + .stat-card { margin-top: 16px; }
+.stat-compare { width: 100%; }
+.stat-compare .num { text-align: center; }
+.stat-compare tbody th { text-align: left; font-weight: 600; }
+.stat-balance { background: var(--surface); }
 
 /* Groups by labels: one hue, darker the more is finished. The grid is as
    wide as its labels need: when they do not fit, its box scrolls sideways and

@@ -166,6 +166,73 @@ function shareCard(data, kindOf) {
     h('p', { class: 'muted share-note' }, 'Una tasca feta entre dues persones compta mitja per a cadascuna.'));
 }
 
+// ---- Over time ----------------------------------------------------------------------
+
+const dayMonth = new Intl.DateTimeFormat('ca-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// Tasks finished each week, a column per week split by who finished them
+// (with the colours of the other charts). It tells steady work from a last
+// minute rush, which the totals cannot.
+function weeksCard(data, kindOf) {
+  if (data.weeks.length === 0) return null;
+  const mine = !data.can_manage;
+  const nameOf = (id) => {
+    const member = data.members.find((one) => one.id === id);
+    return mine && id !== null ? 'Tu' : member.name;
+  };
+  const totalOf = (week) => week.staff + week.members.reduce((sum, member) => sum + member.solved, 0);
+  const most = Math.max(1, ...data.weeks.map(totalOf));
+  return card('Tasques finalitzades per setmana',
+    h('div', { class: 'week-chart' }, data.weeks.map((week) => {
+      const parts = [
+        ...week.members.map((member) => ({ value: member.solved, kind: kindOf.get(member.id), name: nameOf(member.id) })),
+        { value: week.staff, kind: 'who-staff', name: 'Professorat' },
+      ].filter((part) => part.value > 0);
+      const total = totalOf(week);
+      const text = `Setmana del ${dayMonth.format(new Date(week.week))}: ${total ? parts.map((part) => `${part.name} ${part.value}`).join(', ') : 'cap tasca'}`;
+      return h('div', { class: 'week-col', role: 'img', 'aria-label': text, title: text },
+        h('div', { class: 'week-total' }, total ? String(total) : ''),
+        h('div', { class: 'week-stack' }, parts.map((part) =>
+          h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } }, part.value > 0 && most <= 8 ? String(part.value) : ''))),
+        h('div', { class: 'week-label' }, dayMonth.format(new Date(week.week))));
+    })),
+    h('p', { class: 'muted week-note' }, 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar.'));
+}
+
+// Every student of the group side by side, for the teaching staff.
+function comparisonCard(data) {
+  if (!data.can_manage || data.students.length < 2) return null;
+  const jump = (student) => h('button', {
+    class: 'link-button',
+    type: 'button',
+    onClick: () => {
+      const target = document.getElementById(`stat-student-${student.id}`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.focus({ preventScroll: true });
+    },
+  }, student.name);
+  return card('Comparació per alumne',
+    h('div', { class: 'stat-compare-wrap' },
+      h('table', { class: 'stat-compare' },
+        h('thead', {}, h('tr', {},
+          h('th', { scope: 'col' }, 'Persona'),
+          h('th', { scope: 'col', class: 'num' }, 'Finalitzades'),
+          h('th', { scope: 'col', class: 'num' }, 'Hi ha participat'),
+          data.fair ? h('th', { scope: 'col', class: 'num' }, 'Part de la feina') : null,
+          data.fair ? h('th', { scope: 'col' }, 'Repartiment') : null)),
+        h('tbody', {}, data.students.map((student) => h('tr', {},
+          h('th', { scope: 'row' }, jump(student)),
+          h('td', { class: 'num' }, String(student.solved)),
+          h('td', { class: 'num' }, String(student.participated)),
+          data.fair ? h('td', { class: 'num' }, `${decimal.format(student.credit)} · ${percent(student.credit, data.fair.credited)}%`) : null,
+          data.fair
+            ? h('td', {}, student.share_state
+                ? h('span', { class: `share-state ${student.share_state}` }, SHARE_STATES[student.share_state])
+                : h('span', { class: 'muted' }, 'Encara és aviat'))
+            : null))))));
+}
+
 // ---- A student --------------------------------------------------------------------
 
 // One person of the group: `data` is the group they belong to.
@@ -179,9 +246,8 @@ function studentSection(student, data, projectId) {
         ? h('a', { class: 'btn small', href: `#/projects/${projectId}/students/${student.id}` }, "Detall de l'activitat")
         : null),
     tiles([
-      ['Finalitzades', student.solved, student.solved ? ` ${student.solo} en solitari` : null],
+      ['Finalitzades', student.solved, ` de ${data.total}`],
       [mine ? 'Hi he participat' : 'Hi ha participat', student.participated],
-      [mine ? 'Total en què he intervingut' : 'Total en què ha intervingut', student.involved, ` de ${data.total}`],
       data.fair
         ? ['Part de la feina del grup', `${percent(student.credit, data.fair.credited)}%`, ` equitatiu: ${percent(1, data.fair.size)}%`]
         : ['Part del que ha finalitzat el grup', `${percent(student.solved, groupSolved)}%`, ` ${student.solved} de ${groupSolved}`],
@@ -199,7 +265,7 @@ function studentSection(student, data, projectId) {
           { value: label.total - label.solved - label.participated, kind: 'seg-none', name: 'Sense intervenir-hi' },
         ], label.total),
         `${label.solved + label.participated} de ${label.total}`)),
-      student.involved === 0 ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null));
+      student.solved + student.participated === 0 ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null));
 }
 
 // ---- A group ------------------------------------------------------------------------
@@ -253,6 +319,7 @@ function groupSection(data) {
             h('li', {}, h('span', { class: 'stat-key seg-none', 'aria-hidden': 'true' }), h('span', {}, 'Sense finalitzar'),
               h('span', { class: 'muted' }, `${tasks(open)} · ${percent(open, data.total)}%`))))),
       shareCard(data, kindOf),
+      weeksCard(data, kindOf),
       card('Finalitzat per etiqueta',
         h('p', { class: 'muted' }, 'Una tasca amb dues etiquetes compta a totes dues.'),
         data.labels.map((label) => {
@@ -267,7 +334,7 @@ function groupSection(data) {
 function groupPage(data, projectId) {
   return [
     groupSection(data),
-    data.can_manage && data.students.length ? h('h2', { class: 'stat-heading' }, 'Cada persona') : null,
+    comparisonCard(data),
     data.students.map((student) => studentSection(student, data, projectId)),
   ];
 }
@@ -280,6 +347,14 @@ function groupPage(data, projectId) {
 function projectSection(data) {
   if (data.groups.length === 0) return h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.');
   const heat = (value) => `heat-${Math.min(4, Math.floor(value / 20))}`;
+  // How the finished work is shared out inside the group, in a word.
+  const balance = (state) => {
+    if (!state) return h('span', { class: 'muted', title: "Grup d'una sola persona" }, '–');
+    if (!state.measured) return h('span', { class: 'muted', title: 'Cal, de mitjana, una tasca finalitzada per persona' }, 'Aviat');
+    return state.outside === 0
+      ? h('span', { class: 'share-state balanced' }, 'Equilibrat')
+      : h('span', { class: 'share-state under' }, `${state.outside} fora del marge`);
+  };
   return h('div', { class: 'stats' },
     h('div', { class: 'notice' }, data.project.stats_visible
       ? "L'alumnat també veu les estadístiques: les del seu grup i, a sota, les seves, sense les dels companys."
@@ -289,6 +364,7 @@ function projectSection(data) {
           h('thead', {}, h('tr', {},
             h('th', { scope: 'col', class: 'stat-grid-group' }, 'Grup'),
             h('th', { scope: 'col', class: 'num' }, 'Total'),
+            h('th', { scope: 'col', class: 'num' }, 'Repartiment'),
             data.labels.map((label) => h('th', { scope: 'col', class: 'num' }, tagChip(label))))),
           h('tbody', {}, data.groups.map((group) =>
             h('tr', {},
@@ -299,9 +375,10 @@ function projectSection(data) {
                     class: 'btn tiny',
                     href: `#/projects/${data.project.id}/stats/group/${group.id}`,
                     'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}`,
-                  }, 'Estadístiques'),
+                  }, 'Stats'),
                   h('small', { class: 'group-cell-people muted' }, group.members.map((member) => member.name).join(', ')))),
               h('td', { class: `num stat-heat ${heat(group.percent)}`, title: `${group.status.completed} de ${group.total}` }, `${group.percent}%`),
+              h('td', { class: 'num stat-balance' }, balance(group.balance)),
               data.labels.map((label) => {
                 const cell = group.labels[label.id];
                 const value = percent(cell.solved, cell.total);

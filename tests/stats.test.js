@@ -54,11 +54,11 @@ test('below the group, each student: solved, taken part in and both, as a whole 
   const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
   assert.deepEqual(stats.students.map((one) => one.name), ['Student 1', 'Student 2']);
   const [one, two] = stats.students;
-  assert.deepEqual([stats.total, one.solved, one.participated, one.involved, one.solo], [3, 1, 1, 2, 1]);
+  assert.deepEqual([stats.total, one.solved, one.participated], [3, 1, 1]);
   assert.deepEqual([label(one, 'Programming').total, label(one, 'Programming').solved, label(one, 'Programming').participated], [2, 1, 1]);
   assert.deepEqual([label(one, 'Databases').total, label(one, 'Databases').solved, label(one, 'Databases').participated], [2, 0, 1]);
   // What a teacher finished counts for the student responsible for it.
-  assert.deepEqual([two.solved, two.participated, two.solo], [1, 0, 0]);
+  assert.deepEqual([two.solved, two.participated], [1, 0]);
 });
 
 test('the finished work is shared out: a point per task, split among who worked on it', async () => {
@@ -73,6 +73,17 @@ test('the finished work is shared out: a point per task, split among who worked 
   // A student gets their own part, never that of the others.
   const own = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
   assert.deepEqual(own.members.map((m) => m.credit), [1.5, null]);
+});
+
+test('tasks finished per week, by who finished them', async () => {
+  const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
+  // Everything was finished just now: one week, the current one (it starts on a Monday).
+  assert.equal(stats.weeks.length, 1);
+  const [week] = stats.weeks;
+  assert.equal(new Date(week.week).getUTCDay(), 1);
+  assert.deepEqual([week.members.map((m) => m.solved), week.staff], [[1, 1], 1]);
+  const own = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
+  assert.deepEqual(own.weeks[0].members.map((m) => [m.id, m.solved]), [[s.users.s1.id, 1], [null, 1]]);
 });
 
 test('a student sees the group, the rest of it together, and only themself below', async () => {
@@ -99,6 +110,9 @@ test('the project, for its teachers: each group under each label', async () => {
   assert.equal(first.percent, 100);
   assert.equal(second.percent, 0);
   assert.deepEqual(first.labels[label(stats, 'Programming').id], { total: 2, solved: 2, active: 0 });
+  // Nobody of the first group is outside the margin; a group of one has no balance.
+  assert.deepEqual(first.balance, { measured: true, outside: 0 });
+  assert.equal(second.balance, null);
 });
 
 test('statistics follow the access rules of the boards', async () => {

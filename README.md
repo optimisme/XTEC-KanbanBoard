@@ -127,13 +127,15 @@ La pestanya *Estadístiques* del projecte mostra, amb gràfics, què ha fet cada
 grup i cada persona:
 
 - **El projecte** (professorat): una graella de grups per etiquetes amb el
-  percentatge de tasques finalitzades. Cada grup s'obre.
+  percentatge de tasques finalitzades i, per a cada grup, si la feina hi està
+  repartida de manera equilibrada. El botó *Stats* de cada grup l'obre.
 - **Un grup**: tasques finalitzades, en curs, bloquejades i sense responsable;
-  un anell amb la part de cada membre i el que queda per fer, i una barra per
-  etiqueta amb les persones una al costat de l'altra. A sota, **cada persona**
-  del grup: tasques finalitzades, tasques en què ha participat, el total en
-  què ha intervingut i la seva part del que ha finalitzat el grup, també per
-  etiqueta.
+  un anell amb la part de cada membre i el que queda per fer; com s'ha
+  repartit la feina; les tasques finalitzades cada setmana, i una barra per
+  etiqueta amb les persones una al costat de l'altra. A sota, una taula que
+  compara les persones del grup i, per a **cada persona**, les tasques que ha
+  finalitzat, aquelles en què ha participat i la seva part de la feina del
+  grup, també per etiqueta.
 
 El professorat les veu sempre. L'alumnat només si el projecte té activat
 *Mostra les estadístiques a l'alumnat* (ho està si no es canvia): llavors cada
