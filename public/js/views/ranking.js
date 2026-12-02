@@ -10,22 +10,22 @@ import { append, groupLabel, h, modal } from '../ui.js';
 const BADGES = {
   everyone: {
     icon: '🙌', title: 'Tothom treballa',
-    how: 'Ningú no ha finalitzat menys tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el mínim és 3. Tothom n\'ha de tenir almenys una.',
+    how: 'Ningú no ha finalitzat menys tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el mínim és 3. Una tasca feta entre dues persones compta mitja per a cadascuna, i tothom n\'ha de tenir almenys mitja.',
     why: 'En un equip ningú no es queda mirant: tothom hi aporta feina acabada.',
   },
   balanced: {
     icon: '⚖️', title: 'Feina ben repartida',
-    how: 'Ningú no ha finalitzat més tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el màxim és 5.',
+    how: 'Ningú no ha finalitzat més tasques de les que li tocarien a parts iguals, amb un marge del 15% i, com a mínim, d\'una tasca. Amb 12 tasques entre 3 persones en toquen 4 a cadascuna, i el màxim és 5. Una tasca feta entre dues persones compta mitja per a cadascuna.',
     why: 'La feina no recau sempre en les mateixes persones: es reparteix de manera equitativa.',
   },
   versatile: {
     icon: '🧩', title: 'Polivalents',
-    how: 'Cada persona ha finalitzat tasques de, com a mínim, la meitat de les etiquetes que ha treballat el grup.',
+    how: 'Cada persona ha intervingut en tasques finalitzades de, com a mínim, la meitat de les etiquetes que ha treballat el grup.',
     why: 'Tothom s\'atreveix amb tasques de tipus diferents, en lloc de fer sempre el mateix.',
   },
   autonomous: {
     icon: '🧭', title: 'Autonomia',
-    how: 'Cada persona ha finalitzat pel seu compte, sense col·laboradors, almenys un terç de les seves tasques.',
+    how: 'Cada persona ha fet pel seu compte, sense col·laboradors, almenys un terç de les tasques finalitzades en què ha intervingut.',
     why: 'Cada membre és capaç de tirar endavant una tasca sense dependre dels altres.',
   },
 };

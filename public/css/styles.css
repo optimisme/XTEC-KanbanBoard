@@ -771,7 +771,6 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-people li > span:nth-child(2) { flex: 1; min-width: 0; }
 .share-state { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--completed-bg); color: var(--completed); }
 .share-state.under, .share-state.over { background: var(--blocked-bg); color: var(--blocked); }
-.share-note { margin: 10px 0 0; font-size: 0.85rem; }
 
 /* Tasks finished per week: a column per week, split by who finished them. */
 .week-chart { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding-top: 4px; }

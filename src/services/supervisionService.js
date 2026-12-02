@@ -7,6 +7,7 @@ import * as userRepo from '../repositories/userRepository.js';
 import { forbidden, notFound } from '../utils/errors.js';
 import * as v from '../validators/index.js';
 import { managerAccess, projectAccess } from './accessService.js';
+import { equalShare, facts, UNTAGGED, workOn } from './workShare.js';
 
 // Progress matrix: one row per group, one column per shared task (in the
 // global order), optionally filtered by tag.
@@ -65,40 +66,52 @@ export async function matrix(user, projectId, query) {
 // Each badge is a proportion over everything the group has finished so far,
 // not a fixed number of tasks. So a badge is a picture of how the group works
 // now: it is lost again when somebody stops pulling their weight.
-// How far a person may be from an equal split of the finished tasks: 15%, and
-// never less than one task, because tasks are whole and groups are small (one
-// to six people). Everyone needs at least one finished task.
-export const SHARE_TOLERANCE = 0.15;
+//
+// What each person has done is counted as in the statistics (workShare.js):
+// their credit, the part of the finished tasks that is theirs, against an
+// equal share of the group's and the same margin around it.
 const MIN_TAG_COVERAGE = 0.5; // of the tags the group has worked on
-const MIN_SOLO = 1 / 3; // of a person's own finished tasks
+const MIN_SOLO = 1 / 3; // of the finished tasks a person worked on
 const MIN_PROJECT_TAGS = 2;
 
 const percent = (ratio) => `${Math.round(ratio * 100)}%`;
+const decimal = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 });
+const amount = (n) => `${decimal.format(n)} ${n === 1 ? 'tasca' : 'tasques'}`;
 
-function badges({ members, completions, memberTags, projectTags }) {
-  const ids = members.map((m) => m.id);
-  const size = ids.length;
-  const of = (id) => completions.get(id) || { n: 0, solo: 0 };
-  const finished = ids.reduce((sum, id) => sum + of(id).n, 0);
-  const groupTags = new Set(ids.flatMap((id) => [...(memberTags.get(id) || [])]));
+// What each member of a group has done: their credit, the finished tasks they
+// worked on, how many of those on their own, and the tags of those tasks.
+function workOf(tasks, members) {
+  const memberIds = new Set(members.map((member) => member.id));
+  const people = new Map(members.map((member) => [member.id, { credit: 0, tasks: 0, solo: 0, tags: new Set() }]));
+  for (const task of tasks) {
+    const work = workOn(task, memberIds);
+    if (!work.finished) continue;
+    for (const id of work.people) {
+      const own = people.get(id);
+      own.credit += work.part;
+      own.tasks += 1;
+      if (work.people.length === 1) own.solo += 1;
+      for (const tagId of task.tags) if (tagId !== UNTAGGED.id) own.tags.add(tagId);
+    }
+  }
+  return people;
+}
+
+function badges({ people, projectTags }) {
+  const all = [...people.values()];
+  const size = all.length;
+  const fair = equalShare(new Map([...people].map(([id, own]) => [id, own.credit])));
+  const groupTags = new Set(all.flatMap((own) => [...own.tags]));
 
   // Everything is measured once there is, on average, a finished task per person.
-  const enough = size > 0 && finished >= size;
-  const waiting = `Encara no compta: ${finished} de ${size} tasques finalitzades`;
-  const measured = (earned, progress) => (enough ? { earned, progress } : { earned: false, progress: waiting });
+  const waiting = `Encara no compta: ${decimal.format(fair.credited)} de ${size} tasques finalitzades`;
+  const measured = (earned, progress) => (fair.measured ? { earned, progress } : { earned: false, progress: waiting });
 
-  // Tasks each person has finished, against an equal split with its tolerance:
-  // 12 tasks among 3 people is 4 each, and between 3 and 5 is fine.
-  const counts = ids.map((id) => of(id).n);
-  const equal = size ? finished / size : 0;
-  const margin = Math.max(1, equal * SHARE_TOLERANCE);
-  const fewest = Math.max(1, Math.ceil(equal - margin));
-  const most = Math.floor(equal + margin);
-  const tasks = (n) => `${n} ${n === 1 ? 'tasca' : 'tasques'}`;
+  const credits = all.map((own) => own.credit);
   // Part of the group's tags each person has worked on.
-  const coverage = ids.map((id) => (groupTags.size ? (memberTags.get(id) || new Set()).size / groupTags.size : 0));
-  // Part of each person's own finished tasks done without collaborators.
-  const solo = ids.map((id) => (of(id).n ? of(id).solo / of(id).n : 0));
+  const coverage = all.map((own) => (groupTags.size ? own.tags.size / groupTags.size : 0));
+  // Part of the finished tasks each person worked on that they did alone.
+  const solo = all.map((own) => (own.tasks ? own.solo / own.tasks : 0));
   const lowest = (values) => (values.length ? Math.min(...values) : 0);
   const highest = (values) => (values.length ? Math.max(...values) : 0);
 
@@ -106,13 +119,13 @@ function badges({ members, completions, memberTags, projectTags }) {
     // Everyone works: nobody is far below their part.
     {
       key: 'everyone',
-      ...measured(lowest(counts) >= fewest, `Qui menys: ${tasks(lowest(counts))} (mínim ${fewest})`),
+      ...measured(lowest(credits) >= fair.low, `Qui menys: ${amount(lowest(credits))} (mínim ${decimal.format(fair.low)})`),
     },
     // The work is shared fairly: nobody carries the group.
     {
       key: 'balanced',
       needs_team: true,
-      ...measured(highest(counts) <= most, `Qui més: ${tasks(highest(counts))} (màxim ${most})`),
+      ...measured(highest(credits) <= fair.high, `Qui més: ${amount(highest(credits))} (màxim ${decimal.format(fair.high)})`),
     },
     // Each person takes on tasks of different kinds (tags).
     {
@@ -145,15 +158,13 @@ export async function ranking(user, projectId) {
     throw forbidden("Les insígnies d'aquest projecte no són visibles per a l'alumnat.");
   }
 
-  const [groups, members, progress, completions, memberTags, tags] = await Promise.all([
+  const [groups, members, progress, { tasks }, tags] = await Promise.all([
     groupRepo.listByProject(db, projectId),
     groupRepo.membersByProject(db, projectId),
     groupRepo.progressByProject(db, projectId),
-    supervisionRepo.completionsByMember(db, projectId),
-    supervisionRepo.tagsByMember(db, projectId),
+    facts(projectId),
     tagRepo.listForProject(db, projectId),
   ]);
-  const of = (rows, groupId) => rows.filter((row) => row.group_id === groupId);
 
   const rows = groups.map((g) => {
     const p = progress.get(g.id) || { pending: 0, in_progress: 0, blocked: 0, completed: 0 };
@@ -168,9 +179,7 @@ export async function ranking(user, projectId) {
       total,
       percent: total ? Math.round((p.completed / total) * 100) : 0,
       badges: badges({
-        members: members.get(g.id) || [],
-        completions: new Map(of(completions, g.id).map((row) => [row.user_id, { n: Number(row.n), solo: Number(row.solo) }])),
-        memberTags: of(memberTags, g.id).reduce((map, row) => map.set(row.user_id, (map.get(row.user_id) || new Set()).add(row.tag_id)), new Map()),
+        people: workOf(tasks.filter((task) => task.group_id === g.id), members.get(g.id) || []),
         projectTags: tags.length,
       }),
     };

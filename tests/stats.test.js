@@ -44,52 +44,46 @@ test('a group, for its teachers: every member by name, with what the staff finis
   const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
   assert.deepEqual(stats.status, { pending: 0, in_progress: 0, blocked: 0, completed: 3 });
   assert.equal(stats.staff_solved, 1);
-  assert.deepEqual(stats.members.map((m) => [m.name, m.solved]), [['Student 1', 1], ['Student 2', 1]]);
-  const databases = label(stats, 'Databases');
-  assert.deepEqual([databases.total, databases.staff_solved, databases.active, databases.pending], [2, 1, 0, 0]);
-  assert.deepEqual(databases.members.map((m) => m.solved), [0, 1]);
-});
-
-test('below the group, each student: solved, taken part in and both, as a whole and by label', async () => {
-  const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
-  assert.deepEqual(stats.students.map((one) => one.name), ['Student 1', 'Student 2']);
-  const [one, two] = stats.students;
-  assert.deepEqual([stats.total, one.solved, one.participated], [3, 1, 1]);
-  assert.deepEqual([label(one, 'Programming').total, label(one, 'Programming').solved, label(one, 'Programming').participated], [2, 1, 1]);
-  assert.deepEqual([label(one, 'Databases').total, label(one, 'Databases').solved, label(one, 'Databases').participated], [2, 0, 1]);
-  // What a teacher finished counts for the student responsible for it.
-  assert.deepEqual([two.solved, two.participated], [1, 0]);
-});
-
-test('the finished work is shared out: a point per task, split among who worked on it', async () => {
-  const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
   // A is all of student 1. C was student 2's with student 1 collaborating:
   // half each. B was finished by the staff for nobody: it is not shared out.
   assert.deepEqual(stats.members.map((m) => [m.name, m.credit, m.share_state]), [['Student 1', 1.5, 'balanced'], ['Student 2', 0.5, 'balanced']]);
-  assert.deepEqual(stats.fair, { size: 2, credited: 2, share: 1, low: 0, high: 2, measured: true });
-  assert.deepEqual(stats.students.map((one) => one.credit), [1.5, 0.5]);
+  assert.deepEqual(stats.fair, { size: 2, credited: 2, share: 1, low: 0.5, high: 2, measured: true });
+  const databases = label(stats, 'Databases');
+  assert.deepEqual([databases.total, databases.staff_solved, databases.active, databases.pending], [2, 1, 0, 0]);
+  assert.deepEqual(databases.members.map((m) => m.credit), [0.5, 0.5]);
+  assert.deepEqual(label(stats, 'Programming').members.map((m) => m.credit), [1.5, 0.5]);
   // A group of one has nothing to share out.
   assert.equal((await teacher.get(`/api/groups/${s.group1.id}/stats`)).body.fair, null);
-  // A student gets their own part, never that of the others.
-  const own = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
-  assert.deepEqual(own.members.map((m) => m.credit), [1.5, null]);
 });
 
-test('tasks finished per week, by who finished them', async () => {
+test('below the group, each student: their credit and what they still have open, also by label', async () => {
+  const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
+  assert.deepEqual(stats.students.map((one) => [one.name, one.credit, one.open]), [['Student 1', 1.5, 0], ['Student 2', 0.5, 0]]);
+  const [one] = stats.students;
+  assert.deepEqual([label(one, 'Programming').total, label(one, 'Programming').credit], [2, 1.5]);
+  assert.deepEqual([label(one, 'Databases').total, label(one, 'Databases').credit], [2, 0.5]);
+
+  // A task somebody has started and not finished is open for who is responsible for it.
+  const other = (await groupTaskOf(student3, s.group1.id, s.tasks[0].id)).id;
+  await student3.post(`/api/group-tasks/${other}/status`, { status: 'in_progress' });
+  const alone = (await teacher.get(`/api/groups/${s.group1.id}/stats`)).body.students[0];
+  assert.deepEqual([alone.credit, alone.open, label(alone, 'Programming').open], [0, 1, 1]);
+});
+
+test('what was finished each week, and whose it is', async () => {
   const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
   // Everything was finished just now: one week, the current one (it starts on a Monday).
   assert.equal(stats.weeks.length, 1);
   const [week] = stats.weeks;
   assert.equal(new Date(week.week).getUTCDay(), 1);
-  assert.deepEqual([week.members.map((m) => m.solved), week.staff], [[1, 1], 1]);
-  const own = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
-  assert.deepEqual(own.weeks[0].members.map((m) => [m.id, m.solved]), [[s.users.s1.id, 1], [null, 1]]);
+  assert.deepEqual([week.members.map((m) => m.credit), week.staff], [[1.5, 0.5], 1]);
 });
 
 test('a student sees the group, the rest of it together, and only themself below', async () => {
   const stats = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
-  assert.deepEqual(stats.members.map((m) => [m.id, m.is_me, m.solved]), [[s.users.s1.id, true, 1], [null, false, 1]]);
-  assert.deepEqual(stats.students.map((one) => [one.id, one.is_me, one.solved, one.participated]), [[s.users.s1.id, true, 1, 1]]);
+  assert.deepEqual(stats.members.map((m) => [m.id, m.is_me, m.credit, m.share_state]), [[s.users.s1.id, true, 1.5, 'balanced'], [null, false, 0.5, null]]);
+  assert.deepEqual(stats.students.map((one) => [one.id, one.is_me, one.credit]), [[s.users.s1.id, true, 1.5]]);
+  assert.deepEqual(stats.weeks[0].members.map((m) => [m.id, m.credit]), [[s.users.s1.id, 1.5], [null, 0.5]]);
   assert.ok(!JSON.stringify(stats).includes('Student 2'));
 });
 

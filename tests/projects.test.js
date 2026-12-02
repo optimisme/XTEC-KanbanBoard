@@ -229,7 +229,7 @@ test('teamwork badges: staff always, students only when the project shows them',
   await finish(student2, second);
   const later = (await teacher.get(url)).body;
   for (const key of ['everyone', 'balanced', 'autonomous']) assert.equal(badge(later, s.group0.id, key).earned, true, key);
-  assert.equal(badge(later, s.group0.id, 'everyone').progress, 'Qui menys: 1 tasca (mínim 1)');
+  assert.equal(badge(later, s.group0.id, 'everyone').progress, 'Qui menys: 1 tasca (mínim 0,5)');
   assert.equal(badge(later, s.group0.id, 'balanced').progress, 'Qui més: 1 tasca (màxim 2)');
   assert.match(badge(later, s.group0.id, 'autonomous').progress, /100% en solitari/);
   assert.ok(later.badges_earned >= staff.badges_earned + 3);

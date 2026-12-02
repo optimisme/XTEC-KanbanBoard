@@ -10,7 +10,7 @@ import { followProjects } from '../realtime.js';
 import { append, groupLabel, h, tagChip } from '../ui.js';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
-const tasks = (n) => `${n} ${n === 1 ? 'tasca' : 'tasques'}`;
+const tasks = (n) => `${decimal.format(n)} ${n === 1 ? 'tasca' : 'tasques'}`;
 // Parts of a task, the way they are written here: "3,5".
 const decimal = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 });
 const signed = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
@@ -30,15 +30,15 @@ function tiles(items) {
 // name when there is room for it, and its number always.
 function bar(segments, total) {
   const shown = segments.filter((segment) => segment.value > 0);
-  const summary = shown.map((segment) => `${segment.name}: ${segment.value}`).join(', ');
+  const summary = shown.map((segment) => `${segment.name}: ${decimal.format(segment.value)}`).join(', ');
   return h('div', { class: 'stat-bar', role: 'img', 'aria-label': summary || 'Cap tasca' },
     shown.map((segment) => {
       const share = percent(segment.value, total);
       return h('span', {
         class: `stat-seg ${segment.kind}`,
-        title: `${segment.name}: ${segment.value}`,
+        title: `${segment.name}: ${decimal.format(segment.value)}`,
         style: { 'flex-grow': String(segment.value) },
-      }, share >= 22 && segment.short ? `${segment.short} ${segment.value}` : String(segment.value));
+      }, share >= 22 && segment.short ? `${segment.short} ${decimal.format(segment.value)}` : decimal.format(segment.value));
     }));
 }
 
@@ -57,7 +57,7 @@ function ring(segments, total, figure, note) {
   svg.setAttribute('viewBox', '0 0 120 120');
   svg.setAttribute('class', 'stat-ring');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', segments.filter((s) => s.value > 0).map((s) => `${s.name}: ${s.value}`).join(', ') || 'Cap tasca');
+  svg.setAttribute('aria-label', segments.filter((s) => s.value > 0).map((s) => `${s.name}: ${decimal.format(s.value)}`).join(', ') || 'Cap tasca');
   const turn = document.createElementNS(SVG, 'g');
   turn.setAttribute('transform', 'rotate(-90 60 60)');
   let start = 0;
@@ -96,6 +96,8 @@ const card = (title, ...content) => h('section', { class: 'card stat-card' }, h(
 
 // ---- The equal share ----------------------------------------------------------------
 
+// How a finished task is counted, wherever a person appears on these pages.
+const SHARED_NOTE = 'Una tasca feta entre dues persones compta mitja per a cadascuna.';
 const SHARE_STATES = { under: 'Per sota', balanced: 'Equilibrat', over: 'Per sobre' };
 
 // How the finished work was shared out, over the same length cut in equal
@@ -162,8 +164,7 @@ function shareCard(data, kindOf) {
           h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
           h('span', {}, sentence(member)),
           member.share_state ? h('span', { class: `share-state ${member.share_state}` }, SHARE_STATES[member.share_state]) : null)))
-      : h('p', { class: 'muted' }, 'Encara és aviat per valorar-ho: cal, de mitjana, una tasca finalitzada per persona.'),
-    h('p', { class: 'muted share-note' }, 'Una tasca feta entre dues persones compta mitja per a cadascuna.'));
+      : h('p', { class: 'muted' }, 'Encara és aviat per valorar-ho: cal, de mitjana, una tasca finalitzada per persona.'));
 }
 
 // ---- Over time ----------------------------------------------------------------------
@@ -180,31 +181,33 @@ function weeksCard(data, kindOf) {
     const member = data.members.find((one) => one.id === id);
     return mine && id !== null ? 'Tu' : member.name;
   };
-  const totalOf = (week) => week.staff + week.members.reduce((sum, member) => sum + member.solved, 0);
+  const totalOf = (week) => Math.round((week.staff + week.members.reduce((sum, member) => sum + member.credit, 0)) * 100) / 100;
   const most = Math.max(1, ...data.weeks.map(totalOf));
   return card('Tasques finalitzades per setmana',
     h('div', { class: 'week-chart' }, data.weeks.map((week) => {
       const parts = [
-        ...week.members.map((member) => ({ value: member.solved, kind: kindOf.get(member.id), name: nameOf(member.id) })),
+        ...week.members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member.id) })),
         { value: week.staff, kind: 'who-staff', name: 'Professorat' },
       ].filter((part) => part.value > 0);
       const total = totalOf(week);
-      const text = `Setmana del ${dayMonth.format(new Date(week.week))}: ${total ? parts.map((part) => `${part.name} ${part.value}`).join(', ') : 'cap tasca'}`;
+      const text = `Setmana del ${dayMonth.format(new Date(week.week))}: ${total ? parts.map((part) => `${part.name} ${decimal.format(part.value)}`).join(', ') : 'cap tasca'}`;
       return h('div', { class: 'week-col', role: 'img', 'aria-label': text, title: text },
-        h('div', { class: 'week-total' }, total ? String(total) : ''),
+        h('div', { class: 'week-total' }, total ? decimal.format(total) : ''),
         h('div', { class: 'week-stack' }, parts.map((part) =>
-          h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } }, part.value > 0 && most <= 8 ? String(part.value) : ''))),
+          h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } }, most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
         h('div', { class: 'week-label' }, dayMonth.format(new Date(week.week))));
     })),
-    h('p', { class: 'muted week-note' }, 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar.'));
+    h('p', { class: 'muted week-note' }, 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar, repartides entre qui hi ha intervingut.'));
 }
 
 // ---- A student --------------------------------------------------------------------
 
-// One person of the group: `data` is the group they belong to.
+// One person of the group: `data` is the group they belong to. Everything
+// is in the unit of the rest of the page: the part of the finished tasks that
+// is theirs, next to the tasks they are still working on.
 function studentSection(student, data, projectId) {
   const mine = student.is_me && !data.can_manage;
-  const groupSolved = data.status.completed;
+  const working = mine ? 'Hi estic treballant' : 'Hi està treballant';
   return h('section', { class: 'stats stat-student', id: `stat-student-${student.id}`, tabindex: '-1' },
     h('div', { class: 'stat-student-head' },
       h('h3', {}, mine ? 'Les meves tasques' : student.name),
@@ -212,26 +215,26 @@ function studentSection(student, data, projectId) {
         ? h('a', { class: 'btn small', href: `#/projects/${projectId}/students/${student.id}` }, "Detall de l'activitat")
         : null),
     tiles([
-      ['Finalitzades', student.solved, ` de ${data.total}`],
-      [mine ? 'Hi he participat' : 'Hi ha participat', student.participated],
+      ['Feina finalitzada', decimal.format(student.credit), ` de ${data.total} tasques`],
+      [working, student.open, student.open === 1 ? ' tasca oberta' : ' tasques obertes'],
       data.fair
         ? ['Part de la feina del grup', `${percent(student.credit, data.fair.credited)}%`, ` equitatiu: ${percent(1, data.fair.size)}%`]
-        : ['Part del que ha finalitzat el grup', `${percent(student.solved, groupSolved)}%`, ` ${student.solved} de ${groupSolved}`],
+        : ['Part del que ha finalitzat el grup', `${percent(student.credit, data.status.completed)}%`, ` ${decimal.format(student.credit)} de ${data.status.completed}`],
     ]),
     data.total === 0 ? null : card(mine ? 'Les meves tasques per etiqueta' : 'Tasques per etiqueta',
       legend([
-        ['seg-solved', mine ? 'Finalitzades per mi' : 'Finalitzades'],
-        ['seg-part', mine ? 'Hi he participat' : 'Hi ha participat'],
-        ['seg-none', mine ? 'No hi he intervingut' : 'No hi ha intervingut'],
+        ['seg-solved', mine ? 'Finalitzat per mi' : 'Finalitzat'],
+        ['seg-part', working],
+        ['seg-none', "Resta de l'etiqueta"],
       ]),
       student.labels.map((label) => labelRow(label,
         bar([
-          { value: label.solved, kind: 'seg-solved', name: 'Finalitzades' },
-          { value: label.participated, kind: 'seg-part', name: 'Participació' },
-          { value: label.total - label.solved - label.participated, kind: 'seg-none', name: 'Sense intervenir-hi' },
+          { value: label.credit, kind: 'seg-solved', name: 'Finalitzat' },
+          { value: label.open, kind: 'seg-part', name: working },
+          { value: Math.max(0, label.total - label.credit - label.open), kind: 'seg-none', name: 'Resta' },
         ], label.total),
-        `${label.solved + label.participated} de ${label.total}`)),
-      student.solved + student.participated === 0 ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null));
+        `${decimal.format(label.credit)} de ${label.total}`)),
+      student.credit === 0 && student.open === 0 ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null));
 }
 
 // ---- A group ------------------------------------------------------------------------
@@ -245,7 +248,7 @@ function groupSection(data) {
   const firstName = (name) => name.split(/\s+/)[0];
   const nameOf = (member) => (member.is_me && !data.can_manage ? `${member.name} (tu)` : member.name);
   const segments = (members, staff, rest) => [
-    ...members.map((member) => ({ value: member.solved, kind: kindOf.get(member.id), name: nameOf(member), short: member.id === null ? 'Resta' : firstName(member.name) })),
+    ...members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member), short: member.id === null ? 'Resta' : firstName(member.name) })),
     { value: staff, kind: 'who-staff', name: 'Professorat', short: 'Prof.' },
     { value: rest, kind: 'seg-none', name: 'Sense finalitzar' },
   ];
@@ -270,14 +273,14 @@ function groupSection(data) {
     ]),
     data.total === 0 ? h('div', { class: 'empty' }, 'Aquest projecte encara no té tasques.') : [
       card('Qui ha finalitzat què',
-        data.can_manage ? null : h('p', { class: 'muted' }, 'Hi veus les teves tasques i, plegades, les de la resta del grup.'),
+        h('p', { class: 'muted' }, SHARED_NOTE, data.can_manage ? '' : ' Hi veus la teva part i, plegada, la de la resta del grup.'),
         h('div', { class: 'stat-split' },
           ring(segments(data.members, data.staff_solved, open), data.total, `${percent(solved, data.total)}%`, `${solved} de ${data.total}`),
           h('ul', { class: 'stat-people' },
             data.members.map((member) => h('li', {},
               h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
               data.can_manage ? jump(member) : h('span', {}, nameOf(member)),
-              h('span', { class: 'muted' }, `${tasks(member.solved)} · ${percent(member.solved, data.total)}%`))),
+              h('span', { class: 'muted' }, `${tasks(member.credit)} · ${percent(member.credit, data.total)}%`))),
             data.staff_solved
               ? h('li', {}, h('span', { class: 'stat-key who-staff', 'aria-hidden': 'true' }), h('span', {}, 'Finalitzades pel professorat'),
                   h('span', { class: 'muted' }, `${tasks(data.staff_solved)} · ${percent(data.staff_solved, data.total)}%`))

@@ -133,7 +133,7 @@ grup i cada persona:
   un anell amb la part de cada membre i el que queda per fer; com s'ha
   repartit la feina; les tasques finalitzades cada setmana, i una barra per
   etiqueta amb les persones una al costat de l'altra. A sota, per a **cada
-  persona**, les tasques que ha finalitzat, aquelles en què ha participat i la seva part de la feina del
+  persona**, la feina que ha finalitzat, les tasques que té obertes i la seva part de la feina del
   grup, també per etiqueta.
 
 El professorat les veu sempre. L'alumnat només si el projecte té activat
@@ -141,20 +141,21 @@ El professorat les veu sempre. L'alumnat només si el projecte té activat
 alumne hi arriba des del botó *Estadístiques* del seu tauler i hi veu les del
 seu grup, amb la resta del grup en conjunt, i a sota només les seves.
 
-Com es compta: una tasca la **finalitza** el membre del grup que la tanca; si
-la tanca el professorat compta per a l'alumne responsable, i per al professorat
-si no en té. Hi **participa** qui n'és responsable o col·laborador i no l'ha
-finalitzada. Una tasca amb dues etiquetes compta a totes dues.
+**Com es compta.** A tot arreu (estadístiques i insígnies) es fa servir la
+mateixa unitat. Cada tasca finalitzada val una tasca, repartida a parts iguals
+entre les persones del grup que hi han intervingut: qui la finalitza, qui n'és
+responsable i qui hi col·labora. Una tasca feta entre dues persones compta
+mitja per a cadascuna. Si la tanca el professorat compta per a l'alumne
+responsable, i per al professorat si no en té. Una tasca amb dues etiquetes
+compta a totes dues.
 
-**Repartiment de la feina.** Cada tasca finalitzada val un punt, repartit a
-parts iguals entre les persones del grup que hi han intervingut (qui la
-finalitza, qui n'és responsable i qui hi col·labora). Els punts del grup sumen
-les tasques que han finalitzat els seus membres, de manera que la *part
-equitativa* és exactament aquest nombre dividit entre les persones del grup.
-Cada persona es compara amb aquesta part, amb el mateix marge que les
-insígnies (un 15%, i mai menys d'una tasca), i no es valora fins que hi ha, de
-mitjana, una tasca finalitzada per persona. El professorat hi veu tot el grup;
-cada alumne, només la seva barra.
+Així, el que han fet els membres d'un grup suma exactament les tasques que han
+finalitzat, i la *part equitativa* és aquest nombre dividit entre les persones
+del grup. Cada persona es compara amb aquesta part amb un marge del 15% (mai
+menys d'una tasca), ningú amb menys de mitja tasca es considera equilibrat, i
+no es valora fins que hi ha, de mitjana, una tasca finalitzada per persona. El
+professorat hi veu tot el grup; cada alumne, la seva part al costat de la de la
+resta del grup en conjunt.
 
 ### Tasques bloquejades
 
@@ -179,10 +180,10 @@ les insígnies premien com es reparteix la feina, no qui va més de pressa.
 
 | Insígnia | El grup la té mentre… |
 |---|---|
-| 🙌 Tothom treballa | Ningú no ha finalitzat menys tasques de les que li tocarien a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). Tothom en té almenys una. |
-| ⚖️ Feina ben repartida | Ningú no ha finalitzat més tasques de les que li tocarien a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). |
-| 🧩 Polivalents | Cada persona ha finalitzat tasques de, com a mínim, la meitat de les etiquetes que ha treballat el grup. |
-| 🧭 Autonomia | Cada persona ha finalitzat pel seu compte, sense col·laboradors, almenys un terç de les seves tasques. |
+| 🙌 Tothom treballa | Ningú no ha fet menys feina de la que li tocaria a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). Tothom en té almenys mitja. |
+| ⚖️ Feina ben repartida | Ningú no ha fet més feina de la que li tocaria a parts iguals, amb un marge del 15% (com a mínim, d'una tasca). |
+| 🧩 Polivalents | Cada persona ha intervingut en tasques finalitzades de, com a mínim, la meitat de les etiquetes que ha treballat el grup. |
+| 🧭 Autonomia | Cada persona ha fet pel seu compte, sense col·laboradors, almenys un terç de les tasques finalitzades en què ha intervingut. |
 
 Per exemple, amb 12 tasques finalitzades entre 3 persones en toquen 4 a
 cadascuna, i cada persona en pot tenir entre 3 i 5. Funciona igual per a grups
@@ -201,8 +202,8 @@ El professorat la veu sempre, a la pestanya «Insígnies» del projecte.
 L'alumnat només la veu si està activat «Mostra les insígnies a l'alumnat» a
 «Edita el projecte» (els projectes nous el tenen activat); aleshores té un botó «Insígnies»
 al seu tauler i veu el nom i el progrés dels altres grups, però no qui en
-forma part. Les insígnies es calculen a partir de qui marca cada tasca com a
-finalitzada: mostren com es registra la feina, no en mesuren la qualitat.
+forma part. Les insígnies compten la feina com les estadístiques (vegeu *Com es
+compta*): mostren com es registra la feina, no en mesuren la qualitat.
 
 ![Insígnies de treball en equip vistes per un alumne](assets/11-insignies.png)
 
