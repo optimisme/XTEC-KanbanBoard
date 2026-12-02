@@ -61,6 +61,20 @@ test('below the group, each student: solved, taken part in and both, as a whole 
   assert.deepEqual([two.solved, two.participated, two.solo], [1, 0, 0]);
 });
 
+test('the finished work is shared out: a point per task, split among who worked on it', async () => {
+  const stats = (await teacher.get(`/api/groups/${s.group0.id}/stats`)).body;
+  // A is all of student 1. C was student 2's with student 1 collaborating:
+  // half each. B was finished by the staff for nobody: it is not shared out.
+  assert.deepEqual(stats.members.map((m) => [m.name, m.credit, m.share_state]), [['Student 1', 1.5, 'balanced'], ['Student 2', 0.5, 'balanced']]);
+  assert.deepEqual(stats.fair, { size: 2, credited: 2, share: 1, low: 0, high: 2, measured: true });
+  assert.deepEqual(stats.students.map((one) => one.credit), [1.5, 0.5]);
+  // A group of one has nothing to share out.
+  assert.equal((await teacher.get(`/api/groups/${s.group1.id}/stats`)).body.fair, null);
+  // A student gets their own part, never that of the others.
+  const own = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
+  assert.deepEqual(own.members.map((m) => m.credit), [1.5, null]);
+});
+
 test('a student sees the group, the rest of it together, and only themself below', async () => {
   const stats = (await student1.get(`/api/groups/${s.group0.id}/stats`)).body;
   assert.deepEqual(stats.members.map((m) => [m.id, m.is_me, m.solved]), [[s.users.s1.id, true, 1], [null, false, 1]]);

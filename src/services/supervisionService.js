@@ -68,7 +68,7 @@ export async function matrix(user, projectId, query) {
 // How far a person may be from an equal split of the finished tasks: 15%, and
 // never less than one task, because tasks are whole and groups are small (one
 // to six people). Everyone needs at least one finished task.
-const SHARE_TOLERANCE = 0.15;
+export const SHARE_TOLERANCE = 0.15;
 const MIN_TAG_COVERAGE = 0.5; // of the tags the group has worked on
 const MIN_SOLO = 1 / 3; // of a person's own finished tasks
 const MIN_PROJECT_TAGS = 2;

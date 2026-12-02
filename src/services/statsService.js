@@ -4,6 +4,7 @@ import * as statsRepo from '../repositories/statsRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import { forbidden } from '../utils/errors.js';
 import { groupAccess, managerAccess } from './accessService.js';
+import { SHARE_TOLERANCE } from './supervisionService.js';
 
 // Statistics of a project, of each of its groups and of each student. They
 // are worked out from the same facts the boards show, with these rules:
@@ -14,7 +15,14 @@ import { groupAccess, managerAccess } from './accessService.js';
 //   - a person PARTICIPATED in a task they are responsible for or collaborate
 //     on, and did not solve;
 //   - a task with several tags counts once under each of them, so the tags of
-//     a group add up to more than its tasks.
+//     a group add up to more than its tasks;
+//   - the CREDIT of a finished task is one point, shared in equal parts by
+//     the members who worked on it (who solved it, who is responsible for it
+//     and who collaborates on it). The credits of a group add up to the tasks
+//     its members finished, so an EQUAL SHARE is exactly that number divided
+//     by the members: nobody is expected to do more, or less. Tasks are
+//     whole and groups are small, so a person is "balanced" inside the same
+//     margin the teamwork badges use.
 
 // Tasks without any tag get a row of their own, so every task shows somewhere.
 const UNTAGGED = { id: 0, name: 'Sense etiqueta', color: '#e5e7eb', text_color: '#1f2933' };
@@ -38,6 +46,26 @@ async function facts(projectId, groupId = null) {
   return { tasks, labels };
 }
 
+const round = (value) => Math.round(value * 100) / 100;
+
+// The equal share of a group and where each person stands against it. Not for
+// a group of one, and nobody is judged until there is, on average, a finished
+// task per person.
+function fairShare(people) {
+  const size = people.size;
+  if (size < 2) return null;
+  const credited = [...people.values()].reduce((total, person) => total + person.credit, 0);
+  const share = credited / size;
+  const margin = Math.max(1, share * SHARE_TOLERANCE);
+  const measured = credited >= size;
+  const stateOf = (credit) => {
+    if (!measured) return null;
+    if (credit < share - margin) return 'under';
+    return credit > share + margin ? 'over' : 'balanced';
+  };
+  return { size, credited: round(credited), share: round(share), low: round(Math.max(0, share - margin)), high: round(share + margin), measured, stateOf };
+}
+
 // Who a finished task counts for: a member's id, STAFF, or null (not finished).
 function solverOf(task, memberIds) {
   if (task.status !== 'completed') return null;
@@ -51,7 +79,7 @@ const emptyStatus = () => ({ pending: 0, in_progress: 0, blocked: 0, completed: 
 // took part in, and the same under each label.
 function summarize(tasks, members, labels) {
   const memberIds = new Set(members.map((member) => member.id));
-  const person = () => ({ solved: 0, participated: 0, solo: 0 });
+  const person = () => ({ solved: 0, participated: 0, solo: 0, credit: 0 });
   const people = new Map(members.map((member) => [member.id, person()]));
   const byLabel = new Map(labels.map((label) => [label.id, {
     total: 0, staff: 0, active: 0, pending: 0, people: new Map(members.map((member) => [member.id, person()])),
@@ -77,6 +105,7 @@ function summarize(tasks, members, labels) {
       }
     };
     count((id) => people.get(id));
+    if (typeof solver === 'number') for (const id of involved) people.get(id).credit += 1 / involved.size;
     for (const tagId of task.tags) {
       const label = byLabel.get(tagId);
       if (!label) continue;
@@ -87,7 +116,7 @@ function summarize(tasks, members, labels) {
       count((id) => label.people.get(id));
     }
   }
-  return { total: tasks.length, status, staff, unassigned, people, byLabel };
+  return { total: tasks.length, status, staff, unassigned, people, byLabel, fair: fairShare(people) };
 }
 
 const publicProject = (project) => ({
@@ -164,6 +193,12 @@ export async function group(user, groupId) {
       name: member.name,
       is_me: member.id === user.id,
       solved: ids.reduce((total, id) => total + people.get(id).solved, 0),
+      // Their part of the finished work: for the group as a whole (not under
+      // each label), and not for several people together.
+      ...(people === summary.people ? {
+        credit: member.id === null ? null : round(people.get(member.id).credit),
+        share_state: member.id === null || !summary.fair ? null : summary.fair.stateOf(people.get(member.id).credit),
+      } : {}),
     };
   });
 
@@ -175,6 +210,15 @@ export async function group(user, groupId) {
     status: summary.status,
     staff_solved: summary.staff,
     unassigned: summary.unassigned,
+    // The equal share of the finished work, in tasks, and the margin around it.
+    fair: summary.fair && {
+      size: summary.fair.size,
+      credited: summary.fair.credited,
+      share: summary.fair.share,
+      low: summary.fair.low,
+      high: summary.fair.high,
+      measured: summary.fair.measured,
+    },
     members: present(summary.people),
     labels: labels.map((label) => {
       const own = summary.byLabel.get(label.id);
@@ -190,6 +234,8 @@ export async function group(user, groupId) {
         participated: own.participated,
         involved: own.solved + own.participated,
         solo: own.solo,
+        credit: round(own.credit),
+        share_state: summary.fair ? summary.fair.stateOf(own.credit) : null,
         labels: labels.map((label) => {
           const entry = summary.byLabel.get(label.id);
           const mine = entry.people.get(member.id);

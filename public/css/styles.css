@@ -749,6 +749,26 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 /* Finished by the teaching staff: striped, so it is told apart without colour. */
 .who-staff { background: repeating-linear-gradient(135deg, #d3d1c7 0 5px, #f1efe8 5px 10px); color: #2c2c2a; stroke: #b4b2a9; }
 
+/* The equal share: a bar per person, the mark of the equal share and the
+   band of the margin around it. The state is also written next to the bar. */
+.share-row { display: grid; grid-template-columns: minmax(90px, 180px) minmax(0, 1fr) minmax(150px, auto); align-items: center; gap: 12px; margin: 10px 0; }
+.share-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-track { position: relative; height: 24px; border-radius: 5px; background: var(--surface-muted); overflow: hidden; }
+.share-band { position: absolute; top: 0; bottom: 0; background: #d5dae1; }
+.share-fill { position: absolute; left: 0; top: 5px; bottom: 5px; border-radius: 0 4px 4px 0; background: #1d4ed8; }
+.share-fill.early { background: #7f8a99; }
+.share-fill.under, .share-fill.over { background: var(--blocked); }
+.share-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+.share-figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.share-state { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-muted); color: var(--text-muted); }
+.share-state.under, .share-state.over { background: var(--blocked-bg); color: var(--blocked); }
+.share-legend { margin: 10px 0 0; }
+.share-key-mark { width: 2px; height: 14px; background: var(--text); margin: 0 5px; }
+.share-key-band { width: 14px; height: 12px; border-radius: 2px; background: #d5dae1; }
+@media (max-width: 640px) {
+  .share-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
 /* Groups by labels: one hue, darker the more is finished. The grid is as
    wide as its labels need: when they do not fit, its box scrolls sideways and
    the column of the groups stays at the left. Up and down only the page

@@ -145,6 +145,16 @@ la tanca el professorat compta per a l'alumne responsable, i per al professorat
 si no en té. Hi **participa** qui n'és responsable o col·laborador i no l'ha
 finalitzada. Una tasca amb dues etiquetes compta a totes dues.
 
+**Repartiment de la feina.** Cada tasca finalitzada val un punt, repartit a
+parts iguals entre les persones del grup que hi han intervingut (qui la
+finalitza, qui n'és responsable i qui hi col·labora). Els punts del grup sumen
+les tasques que han finalitzat els seus membres, de manera que la *part
+equitativa* és exactament aquest nombre dividit entre les persones del grup.
+Cada persona es compara amb aquesta part, amb el mateix marge que les
+insígnies (un 15%, i mai menys d'una tasca), i no es valora fins que hi ha, de
+mitjana, una tasca finalitzada per persona. El professorat hi veu tot el grup;
+cada alumne, només la seva barra.
+
 ### Tasques bloquejades
 
 El professorat té una pantalla amb totes les tasques bloquejades dels seus

@@ -11,6 +11,9 @@ import { append, groupLabel, h, tagChip } from '../ui.js';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const tasks = (n) => `${n} ${n === 1 ? 'tasca' : 'tasques'}`;
+// Parts of a task, the way they are written here: "3,5".
+const decimal = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 });
+const signed = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 // ---- Chart pieces ---------------------------------------------------------------
 
@@ -91,6 +94,44 @@ const labelRow = (label, chart, figure) =>
 
 const card = (title, ...content) => h('section', { class: 'card stat-card' }, h('h2', {}, title), content);
 
+// ---- The equal share ----------------------------------------------------------------
+
+const SHARE_STATES = { under: 'Per sota', balanced: 'Equilibrat', over: 'Per sobre' };
+
+// How the finished work is shared out: a bar per person against the equal
+// share of the group (the mark) and the margin around it (the band). The
+// teaching staff get everybody; a student gets only their own bar.
+function shareCard(data) {
+  const { fair } = data;
+  if (!fair) return null;
+  const people = data.members.filter((member) => member.id !== null);
+  const mine = !data.can_manage;
+  const most = Math.max(fair.high, ...people.map((member) => member.credit), 1) * 1.08;
+  const at = (value) => `${Math.min(100, (value / most) * 100)}%`;
+  return card(mine ? 'La meva part de la feina' : 'Repartiment de la feina',
+    h('p', { class: 'muted' },
+      `Cada tasca finalitzada val un punt, repartit a parts iguals entre qui hi ha intervingut. Part equitativa: ${decimal.format(fair.share)} per persona `,
+      `(${decimal.format(fair.credited)} entre ${fair.size}).`),
+    people.map((member) => {
+      const state = member.share_state;
+      const text = `${member.name}: ${decimal.format(member.credit)}, part equitativa ${decimal.format(fair.share)}${state ? `, ${SHARE_STATES[state].toLowerCase()}` : ''}`;
+      return h('div', { class: 'share-row' },
+        h('div', { class: 'share-name' }, mine ? 'Tu' : member.name),
+        h('div', { class: 'share-track', role: 'img', 'aria-label': text },
+          h('span', { class: 'share-band', style: { left: at(fair.low), width: `calc(${at(fair.high)} - ${at(fair.low)})` } }),
+          h('span', { class: `share-fill ${state || 'early'}`, style: { width: at(member.credit) } }),
+          h('span', { class: 'share-mark', style: { left: at(fair.share) } })),
+        h('div', { class: 'share-figure' },
+          h('strong', {}, decimal.format(member.credit)),
+          h('span', { class: 'muted' }, ` ${signed.format(member.credit - fair.share)}`),
+          state ? h('span', { class: `share-state ${state}` }, SHARE_STATES[state]) : null));
+    }),
+    h('ul', { class: 'stat-legend share-legend' },
+      h('li', {}, h('span', { class: 'share-key-mark', 'aria-hidden': 'true' }), 'Part equitativa'),
+      h('li', {}, h('span', { class: 'share-key-band', 'aria-hidden': 'true' }), `Marge: entre ${decimal.format(fair.low)} i ${decimal.format(fair.high)}`)),
+    fair.measured ? null : h('p', { class: 'muted' }, 'Encara no es valora: cal, de mitjana, una tasca finalitzada per persona.'));
+}
+
 // ---- A student --------------------------------------------------------------------
 
 // One person of the group: `data` is the group they belong to.
@@ -107,7 +148,9 @@ function studentSection(student, data, projectId) {
       ['Finalitzades', student.solved, student.solved ? ` ${student.solo} en solitari` : null],
       [mine ? 'Hi he participat' : 'Hi ha participat', student.participated],
       [mine ? 'Total en què he intervingut' : 'Total en què ha intervingut', student.involved, ` de ${data.total}`],
-      ['Part del que ha finalitzat el grup', `${percent(student.solved, groupSolved)}%`, ` ${student.solved} de ${groupSolved}`],
+      data.fair
+        ? ['Part de la feina del grup', `${percent(student.credit, data.fair.credited)}%`, ` equitativa: ${percent(1, data.fair.size)}%`]
+        : ['Part del que ha finalitzat el grup', `${percent(student.solved, groupSolved)}%`, ` ${student.solved} de ${groupSolved}`],
     ]),
     data.total === 0 ? null : card(mine ? 'Les meves tasques per etiqueta' : 'Tasques per etiqueta',
       legend([
@@ -175,6 +218,7 @@ function groupSection(data) {
               : null,
             h('li', {}, h('span', { class: 'stat-key seg-none', 'aria-hidden': 'true' }), h('span', {}, 'Sense finalitzar'),
               h('span', { class: 'muted' }, `${tasks(open)} · ${percent(open, data.total)}%`))))),
+      shareCard(data),
       card('Finalitzat per etiqueta',
         h('p', { class: 'muted' }, 'Una tasca amb dues etiquetes compta a totes dues.'),
         data.labels.map((label) => {
