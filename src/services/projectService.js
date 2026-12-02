@@ -15,9 +15,13 @@ function parseProject(body) {
     name: v.text(body.name, 'nom', { max: 200 }),
     description: v.text(body.description, 'descripció', { max: 10000, required: false }),
     academicYear: v.academicYear(body.academic_year),
-    // Two switches, each absent (keep as it is) or a boolean: whether students
-    // see the badges page, and whether the project is hidden from them.
+    // Switches, each absent (keep as it is) or a boolean: whether students
+    // see the badges page, whether they see the statistics page and, on it,
+    // what each member of their group has done, and whether the project is
+    // hidden from them.
     rankingVisible: flag(body.ranking_visible, 'insígnies'),
+    statsVisible: flag(body.stats_visible, 'estadístiques'),
+    memberStatsVisible: flag(body.member_stats_visible, 'estadístiques de cada membre'),
     hidden: flag(body.hidden, 'ocult'),
   };
 }
@@ -39,6 +43,8 @@ export async function list(user) {
     ...p,
     hidden: Boolean(p.hidden),
     ranking_visible: Boolean(p.ranking_visible),
+    stats_visible: Boolean(p.stats_visible),
+    member_stats_visible: Boolean(p.member_stats_visible),
     group_count: counts.get(p.id).groups,
     task_count: counts.get(p.id).tasks,
   }));
@@ -64,6 +70,8 @@ export async function get(user, projectId, executor = db) {
     ...project,
     hidden: Boolean(project.hidden),
     ranking_visible: Boolean(project.ranking_visible),
+    stats_visible: Boolean(project.stats_visible),
+    member_stats_visible: Boolean(project.member_stats_visible),
     description_html: renderMarkdown(project.description),
     access: access.level,
     can_manage: access.canManage,

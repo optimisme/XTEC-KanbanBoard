@@ -98,4 +98,9 @@ router.get('/projects/:projectId/ranking', projects.ranking);
 router.get('/blocked-tasks', projects.blockedTasks);
 router.get('/projects/:projectId/students/:userId/contributions', projects.contributions);
 
+// Statistics
+router.get('/projects/:projectId/stats', projects.projectStats);
+router.get('/groups/:groupId/stats', projects.groupStats);
+router.get('/projects/:projectId/students/:userId/stats', projects.studentStats);
+
 export default router;

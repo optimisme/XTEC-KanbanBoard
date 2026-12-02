@@ -11,6 +11,7 @@ import { emailSuggestions } from '../people.js';
 import { academicYearSelect, openProjectForm } from './projects.js';
 import { openDefinition, openImport, openTaskEditor } from './taskEditor.js';
 import { liveRanking, renderStudentRanking } from './ranking.js';
+import { liveProjectStats, renderStudentStats } from './stats.js';
 import { openTaskModal } from './taskModal.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -18,7 +19,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export async function renderProject(view, [projectId, tabParam], ctx) {
   // The progress matrix comes first and is what opens by default.
   const tabs = [
-    ['matrix', 'Matriu de progrés'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
+    ['matrix', 'Matriu de progrés'], ['stats', 'Estadístiques'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
     ['tasks', 'Tasques'], ['students', 'Alumnat'], ['settings', 'Configuració'],
   ];
   const tab = tabs.some(([key]) => key === tabParam) ? tabParam : 'matrix';
@@ -38,6 +39,8 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
   if (!project.can_manage) {
     // ... except for the badges page, when the project shows it to them.
     if (tabParam === 'ranking' && project.ranking_visible) return renderStudentRanking(view, project);
+    // ... and for their own statistics and those of their group.
+    if (tabParam === 'stats' && project.stats_visible) return renderStudentStats(view, project, ctx);
     window.location.replace(`#/groups/${project.my_group_id}`);
     return;
   }
@@ -66,7 +69,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     content
   );
 
-  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
+  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, stats: async () => { append(content, await liveProjectStats(project.id)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
   await renderers[tab]();
 
   // ---- Description -------------------------------------------------------------

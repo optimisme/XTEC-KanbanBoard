@@ -6,6 +6,7 @@ import { renderUsers } from './views/admin.js';
 import { renderBoard } from './views/board.js';
 import { renderProject } from './views/project.js';
 import { renderProjects } from './views/projects.js';
+import { renderStatsDetail } from './views/stats.js';
 import { renderBlocked, renderContributions } from './views/supervision.js';
 
 const root = document.getElementById('app');
@@ -14,6 +15,7 @@ const state = { session: null };
 const routes = [
   { pattern: /^\/?$/, render: renderProjects, nav: 'projects' },
   { pattern: /^\/projects\/(\d+)\/students\/(\d+)$/, render: renderContributions, nav: 'projects' },
+  { pattern: /^\/projects\/(\d+)\/stats\/(group|student)\/(\d+)$/, render: renderStatsDetail, nav: 'projects' },
   { pattern: /^\/projects\/(\d+)(?:\/(\w+))?$/, render: renderProject, nav: 'projects' },
   { pattern: /^\/groups\/(\d+)(?:\/task\/(\d+))?$/, render: renderBoard, nav: 'projects', wide: true },
   { pattern: /^\/blocked$/, render: renderBlocked, nav: 'blocked', roles: ['teacher'] },

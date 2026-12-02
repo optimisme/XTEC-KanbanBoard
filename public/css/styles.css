@@ -686,3 +686,71 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ---- Statistics ------------------------------------------------------------
+   Charts made of plain elements. Every colour comes with a number and a
+   legend; the people of a group keep one colour each in every chart. */
+.stats { display: grid; gap: 16px; }
+.stat-heading { margin: 24px 0 12px; font-size: 1.15rem; }
+.stat-heading:first-child { margin-top: 0; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.stat-tile-label { color: var(--text-muted); font-size: 0.85rem; }
+.stat-tile-value { font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.stat-tile-note { font-size: 0.85rem; font-weight: 400; color: var(--text-muted); }
+.stat-card h2 { margin: 0 0 8px; font-size: 1rem; }
+.stat-card > .muted { margin: 0 0 10px; }
+
+.stat-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 72px; align-items: center; gap: 12px; margin: 10px 0; }
+.stat-row-name { min-width: 0; }
+.stat-row-name .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-row-figure { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.stat-bar { display: flex; gap: 2px; height: 24px; border-radius: 5px; overflow: hidden; background: var(--surface-muted); }
+.stat-seg { flex: 0 0 auto; flex-basis: 0; min-width: 18px; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+
+.stat-legend, .stat-people { list-style: none; margin: 0; padding: 0; }
+.stat-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; color: var(--text-muted); font-size: 0.85rem; }
+.stat-legend li, .stat-people li { display: flex; align-items: center; gap: 6px; }
+.stat-people { display: grid; gap: 6px; font-size: 0.92rem; }
+.stat-people li { flex-wrap: wrap; }
+.stat-key { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.stat-split { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.stat-ring { width: 150px; height: 150px; flex: none; }
+.stat-arc { fill: none; stroke-width: 18; }
+.stat-ring-figure { font-size: 20px; font-weight: 600; text-anchor: middle; fill: var(--text); }
+.stat-ring-note { font-size: 10.5px; text-anchor: middle; fill: var(--text-muted); }
+
+/* What a segment stands for. Each has its fill, the text that reads on it,
+   and the same colour as the stroke of an arc of the ring. */
+.seg-solved { background: #1d4ed8; color: #ffffff; stroke: #1d4ed8; }
+.seg-part { background: #bcd4fb; color: #173a8c; stroke: #bcd4fb; }
+.seg-none { background: #e3e7ec; color: #46505c; stroke: #e3e7ec; }
+.stat-key.seg-none { border: 1px solid var(--border-strong); }
+.who-0 { background: #b5d4f4; color: #0c447c; stroke: #b5d4f4; }
+.who-1 { background: #f5c4b3; color: #712b13; stroke: #f5c4b3; }
+.who-2 { background: #9fe1cb; color: #085041; stroke: #9fe1cb; }
+.who-3 { background: #fac775; color: #633806; stroke: #fac775; }
+.who-4 { background: #cecbf6; color: #3c3489; stroke: #cecbf6; }
+.who-5 { background: #f4c0d1; color: #72243e; stroke: #f4c0d1; }
+.who-rest { background: #c9ced6; color: #2f3742; stroke: #c9ced6; }
+/* Finished by the teaching staff: striped, so it is told apart without colour. */
+.who-staff { background: repeating-linear-gradient(135deg, #d3d1c7 0 5px, #f1efe8 5px 10px); color: #2c2c2a; stroke: #b4b2a9; }
+
+/* Groups by labels: one hue, darker the more is finished. */
+.stat-grid { width: 100%; border-collapse: collapse; }
+.stat-grid th, .stat-grid td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.stat-grid thead th { background: var(--strip); color: var(--strip-text); font-weight: 600; }
+.stat-grid .num { text-align: center; }
+.stat-grid tbody th { font-weight: 600; }
+.stat-grid tbody th .muted { font-weight: 400; font-size: 0.85rem; }
+.stat-heat { font-weight: 600; border-left: 2px solid var(--surface); }
+.heat-0 { background: #f3f6fb; color: #46505c; }
+.heat-1 { background: #dbe8fb; color: #173a8c; }
+.heat-2 { background: #b5d0f7; color: #12306f; }
+.heat-3 { background: #7fabef; color: #0b2459; }
+.heat-4 { background: #1d4ed8; color: #ffffff; }
+
+@media (max-width: 640px) {
+  .stat-row { grid-template-columns: minmax(0, 1fr) 64px; }
+  .stat-row-name { grid-column: 1 / -1; }
+}

@@ -1,6 +1,7 @@
 import * as groupService from '../services/groupService.js';
 import * as importService from '../services/importService.js';
 import * as projectService from '../services/projectService.js';
+import * as statsService from '../services/statsService.js';
 import * as supervisionService from '../services/supervisionService.js';
 import * as tagService from '../services/tagService.js';
 import * as taskService from '../services/taskService.js';
@@ -162,6 +163,18 @@ export async function matrix(req, res) {
 
 export async function blockedTasks(req, res) {
   res.json(await supervisionService.blocked(req.user));
+}
+
+export async function projectStats(req, res) {
+  res.json(await statsService.project(req.user, projectId(req)));
+}
+
+export async function groupStats(req, res) {
+  res.json(await statsService.group(req.user, groupId(req)));
+}
+
+export async function studentStats(req, res) {
+  res.json(await statsService.student(req.user, projectId(req), v.id(req.params.userId, 'alumne')));
 }
 
 export async function contributions(req, res) {

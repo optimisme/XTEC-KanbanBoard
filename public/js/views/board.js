@@ -799,6 +799,13 @@ export async function renderBoard(view, [groupId, openTaskId], { user, rerender 
         !board.can_manage && board.project.ranking_visible
           ? h('a', { class: 'btn', href: `#/projects/${board.project.id}/ranking` }, '🤝 Insígnies')
           : null,
+        // Staff: this group's statistics. Students: their own numbers and the
+        // group's, when the project shows them.
+        board.can_manage
+          ? h('a', { class: 'btn', href: `#/projects/${board.project.id}/stats/group/${board.group.id}` }, 'Estadístiques')
+          : board.project.stats_visible
+            ? h('a', { class: 'btn', href: `#/projects/${board.project.id}/stats` }, 'Estadístiques')
+            : null,
         board.can_manage ? null : h('button', { class: 'btn', type: 'button', onClick: () => showDescription().catch(showError) }, 'Descripció')));
   }
 

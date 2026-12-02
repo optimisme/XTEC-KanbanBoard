@@ -121,6 +121,32 @@ a un company o afegir-hi col·laboradors.
 
 ![Diàleg amb el detall d'una tasca](assets/07-tasca.png)
 
+### Estadístiques
+
+La pestanya *Estadístiques* del projecte mostra, amb gràfics, què ha fet cada
+grup i cada persona:
+
+- **El projecte** (professorat): una graella de grups per etiquetes amb el
+  percentatge de tasques finalitzades. Cada grup s'obre.
+- **Un grup**: tasques finalitzades, en curs, bloquejades i sense responsable;
+  un anell amb la part de cada membre i el que queda per fer, i una barra per
+  etiqueta amb les persones una al costat de l'altra.
+- **Una persona**: tasques finalitzades, tasques en què ha participat sense
+  finalitzar-les, el total en què ha intervingut i la seva part del que ha
+  finalitzat el grup, també per etiqueta.
+
+El professorat les veu sempre. L'alumnat només si el projecte té activat
+*Mostra les estadístiques a l'alumnat*: llavors cada alumne hi arriba des del
+botó *Estadístiques* del seu tauler i hi veu les seves tasques i les del seu
+grup. Què han fet els companys, amb el nom, només ho veu si el projecte té
+activat també *Mostra a l'alumnat les estadístiques de cada membre del seu
+grup*; si no, hi veu la resta del grup en conjunt.
+
+Com es compta: una tasca la **finalitza** el membre del grup que la tanca; si
+la tanca el professorat compta per a l'alumne responsable, i per al professorat
+si no en té. Hi **participa** qui n'és responsable o col·laborador i no l'ha
+finalitzada. Una tasca amb dues etiquetes compta a totes dues.
+
 ### Tasques bloquejades
 
 El professorat té una pantalla amb totes les tasques bloquejades dels seus
@@ -594,6 +620,7 @@ amb `GET /api/session`).
 | Tasques compartides | `GET/POST /api/projects/:id/tasks`, `PUT /api/projects/:id/tasks/order`, `GET/PUT/DELETE /api/tasks/:id`, `GET /api/tasks/:id/versions` |
 | Importació | `GET /api/projects/:id/import/template`, `POST …/import/preview`, `POST …/import` |
 | Tasques de grup | `GET /api/group-tasks/:id`, `POST …/status`, `POST …/responsible`, `POST …/collaborators`, `DELETE …/collaborators/:userId`, `POST …/comments` |
+| Estadístiques | `GET /api/projects/:id/stats`, `GET /api/groups/:id/stats`, `GET /api/projects/:id/students/:userId/stats` |
 | Supervisió | `GET /api/projects/:id/matrix`, `GET /api/projects/:id/ranking`, `GET /api/blocked-tasks`, `GET /api/projects/:id/students/:userId/contributions` |
 
 ## Estructura del repositori

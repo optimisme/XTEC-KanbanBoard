@@ -78,6 +78,8 @@ export async function board(user, groupId) {
       hidden: Boolean(access.project.hidden),
       // Whether students get the link to the groups' teamwork badges.
       ranking_visible: Boolean(access.project.ranking_visible),
+      // Whether students get the link to their statistics.
+      stats_visible: Boolean(access.project.stats_visible),
     },
     group: access.group,
     access: access.level,

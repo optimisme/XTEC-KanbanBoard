@@ -8,6 +8,8 @@
 # MySQL database is dumped, so a failed release can be rolled back.
 #
 # DEPLOY_DRY_RUN=1 builds and verifies the package without contacting the server.
+# DEPLOY_ALLOW_UNPUSHED=1 deploys the local commit even when it has not been
+# pushed to origin/main yet (only committed files are ever shipped).
 # DEPLOY_REPLACE_EXISTING=1 replaces a different application found in
 # ~/nodejs_server (it is moved aside to ~/nodejs_server.replaced-<date>).
 set -euo pipefail
@@ -45,10 +47,14 @@ fi
 LOCAL_HEAD="$(git rev-parse HEAD)"
 REMOTE_MAIN="$(git ls-remote origin refs/heads/main | awk 'NR == 1 { print $1 }')"
 if [[ -z "$REMOTE_MAIN" || "$LOCAL_HEAD" != "$REMOTE_MAIN" ]]; then
-  echo "Error: main local no coincideix amb origin/main. Fes push o restaura main abans de desplegar."
-  echo "Local:  $LOCAL_HEAD"
-  echo "Remot:  ${REMOTE_MAIN:-no disponible}"
-  exit 1
+  if [[ "${DEPLOY_ALLOW_UNPUSHED:-0}" == "1" ]]; then
+    echo "⚠️  main local no coincideix amb origin/main: es desplega el commit local (DEPLOY_ALLOW_UNPUSHED=1)."
+  else
+    echo "Error: main local no coincideix amb origin/main. Fes push o restaura main abans de desplegar."
+    echo "Local:  $LOCAL_HEAD"
+    echo "Remot:  ${REMOTE_MAIN:-no disponible}"
+    exit 1
+  fi
 fi
 
 rm -f "$ZIP_NAME"

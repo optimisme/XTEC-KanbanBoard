@@ -40,6 +40,12 @@ export function openProjectForm({ project = null, onSaved }) {
   // The badges page is on for a new project; it can be switched off here.
   let rankingVisible = project ? project.ranking_visible : true;
   const ranking = toggleSwitch("Mostra les insígnies a l'alumnat", rankingVisible, (on) => { rankingVisible = on; });
+  // The statistics page is on for a new project too.
+  let statsVisible = project ? project.stats_visible : true;
+  const stats = toggleSwitch("Mostra les estadístiques a l'alumnat", statsVisible, (on) => { statsVisible = on; });
+  // Off for a new project: students see their own numbers either way.
+  let memberStats = project ? project.member_stats_visible : false;
+  const members = toggleSwitch("Mostra a l'alumnat les estadístiques de cada membre del seu grup", memberStats, (on) => { memberStats = on; });
   const save = h('button', { class: 'btn primary', type: 'submit' }, project ? 'Desa els canvis' : 'Crea el projecte');
 
   const form = h(
@@ -53,6 +59,8 @@ export function openProjectForm({ project = null, onSaved }) {
             academic_year: year.value,
             description: description.value,
             ranking_visible: rankingVisible,
+            stats_visible: statsVisible,
+            member_stats_visible: memberStats,
             hidden,
           };
           const saved = project
@@ -70,6 +78,10 @@ export function openProjectForm({ project = null, onSaved }) {
       h('div', { class: 'hint' }, "Mentre està ocult, l'alumnat no veu el projecte ni hi pot entrar. Desactiva-ho quan les tasques i els grups estiguin a punt.")),
     h('div', { class: 'field' }, ranking,
       h('div', { class: 'hint' }, "L'alumnat veu el progrés i les insígnies de treball en equip de tots els grups, sense els noms de les persones dels altres grups. El professorat les veu sempre.")),
+    h('div', { class: 'field' }, stats,
+      h('div', { class: 'hint' }, "Cada alumne veu, amb gràfics, les tasques que ha finalitzat i en què ha participat, i les del seu grup en conjunt. El professorat veu sempre les de tots els grups.")),
+    h('div', { class: 'field' }, members,
+      h('div', { class: 'hint' }, "Dins les estadístiques, l'alumnat hi veu també, amb el nom, què ha fet cada company del seu grup. Només té efecte si les estadístiques es mostren a l'alumnat.")),
     h('div', { class: 'card-actions' }, save)
   );
   const dialog = modal({ title: project ? 'Edita el projecte' : 'Nou projecte', body: form });
