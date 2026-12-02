@@ -40,7 +40,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     // ... except for the badges page, when the project shows it to them.
     if (tabParam === 'ranking' && project.ranking_visible) return renderStudentRanking(view, project);
     // ... and for their own statistics and those of their group.
-    if (tabParam === 'stats' && project.stats_visible) return renderStudentStats(view, project, ctx);
+    if (tabParam === 'stats' && project.stats_visible) return renderStudentStats(view, project);
     window.location.replace(`#/groups/${project.my_group_id}`);
     return;
   }
@@ -69,7 +69,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     content
   );
 
-  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, stats: async () => { append(content, await liveProjectStats(project.id)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
+  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, stats: async () => { append(content, await liveProjectStats(project.id, ctx)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
   await renderers[tab]();
 
   // ---- Description -------------------------------------------------------------
@@ -560,8 +560,11 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
                 h('span', { class: 'col-num' }, String(t.position)))))),
             h('tbody', {}, matrix.groups.map((group) => h('tr', {},
               h('th', { class: 'group-head', scope: 'row' },
-                h('a', { href: `#/groups/${group.id}` }, h('strong', {}, groupLabel(group.group_number, group.name))),
-                h('small', {}, group.students.map((s) => s.name).join(', '))),
+                h('div', { class: 'group-cell' },
+                  h('div', {},
+                    h('strong', {}, groupLabel(group.group_number, group.name)),
+                    h('small', {}, group.students.map((s) => s.name).join(', '))),
+                  h('a', { class: 'btn small', href: `#/groups/${group.id}`, 'aria-label': `Kanban del ${groupLabel(group.group_number, group.name)}` }, 'Kanban'))),
               matrix.tasks.map((t) => {
                 const cell = group.cells[t.id];
                 const label = `${groupLabel(group.group_number, group.name)} · ${t.title}: ${STATUS_LABELS[cell.status]}${cell.responsible_name ? ` (${cell.responsible_name})` : ''}`;

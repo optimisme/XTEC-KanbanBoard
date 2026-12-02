@@ -101,6 +101,5 @@ router.get('/projects/:projectId/students/:userId/contributions', projects.contr
 // Statistics
 router.get('/projects/:projectId/stats', projects.projectStats);
 router.get('/groups/:groupId/stats', projects.groupStats);
-router.get('/projects/:projectId/students/:userId/stats', projects.studentStats);
 
 export default router;

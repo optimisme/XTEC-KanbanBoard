@@ -93,40 +93,43 @@ const card = (title, ...content) => h('section', { class: 'card stat-card' }, h(
 
 // ---- A student --------------------------------------------------------------------
 
-function studentSection(data, mine) {
-  const none = data.total - data.involved;
-  return h('div', { class: 'stats' },
+// One person of the group: `data` is the group they belong to.
+function studentSection(student, data, projectId) {
+  const mine = student.is_me && !data.can_manage;
+  const groupSolved = data.status.completed;
+  return h('section', { class: 'stats stat-student', id: `stat-student-${student.id}`, tabindex: '-1' },
+    h('div', { class: 'stat-student-head' },
+      h('h3', {}, mine ? 'Les meves tasques' : student.name),
+      data.can_manage
+        ? h('a', { class: 'btn small', href: `#/projects/${projectId}/students/${student.id}` }, "Detall de l'activitat")
+        : null),
     tiles([
-      ['Finalitzades', data.solved, data.solved ? ` ${data.solo} en solitari` : null],
-      [mine ? 'Hi he participat' : 'Hi ha participat', data.participated],
-      [mine ? 'Total en què he intervingut' : 'Total en què ha intervingut', data.involved, ` de ${data.total}`],
-      ['Part del que ha finalitzat el grup', `${percent(data.solved, data.group_solved)}%`, ` ${data.solved} de ${data.group_solved}`],
+      ['Finalitzades', student.solved, student.solved ? ` ${student.solo} en solitari` : null],
+      [mine ? 'Hi he participat' : 'Hi ha participat', student.participated],
+      [mine ? 'Total en què he intervingut' : 'Total en què ha intervingut', student.involved, ` de ${data.total}`],
+      ['Part del que ha finalitzat el grup', `${percent(student.solved, groupSolved)}%`, ` ${student.solved} de ${groupSolved}`],
     ]),
-    card(mine ? 'Les meves tasques per etiqueta' : 'Tasques per etiqueta',
-      data.total === 0
-        ? h('p', { class: 'muted' }, 'Aquest projecte encara no té tasques.')
-        : [
-            legend([
-              ['seg-solved', mine ? 'Finalitzades per mi' : 'Finalitzades'],
-              ['seg-part', mine ? 'Hi he participat' : 'Hi ha participat'],
-              ['seg-none', mine ? 'No hi he intervingut' : 'No hi ha intervingut'],
-            ]),
-            data.labels.map((label) => labelRow(label,
-              bar([
-                { value: label.solved, kind: 'seg-solved', name: 'Finalitzades' },
-                { value: label.participated, kind: 'seg-part', name: 'Participació' },
-                { value: label.total - label.solved - label.participated, kind: 'seg-none', name: 'Sense intervenir-hi' },
-              ], label.total),
-              `${label.solved + label.participated} de ${label.total}`)),
-            none === data.total ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null,
-          ]));
+    data.total === 0 ? null : card(mine ? 'Les meves tasques per etiqueta' : 'Tasques per etiqueta',
+      legend([
+        ['seg-solved', mine ? 'Finalitzades per mi' : 'Finalitzades'],
+        ['seg-part', mine ? 'Hi he participat' : 'Hi ha participat'],
+        ['seg-none', mine ? 'No hi he intervingut' : 'No hi ha intervingut'],
+      ]),
+      student.labels.map((label) => labelRow(label,
+        bar([
+          { value: label.solved, kind: 'seg-solved', name: 'Finalitzades' },
+          { value: label.participated, kind: 'seg-part', name: 'Participació' },
+          { value: label.total - label.solved - label.participated, kind: 'seg-none', name: 'Sense intervenir-hi' },
+        ], label.total),
+        `${label.solved + label.participated} de ${label.total}`)),
+      student.involved === 0 ? h('p', { class: 'muted' }, mine ? 'Encara no has intervingut en cap tasca.' : 'Encara no ha intervingut en cap tasca.') : null));
 }
 
 // ---- A group ------------------------------------------------------------------------
 
-// Each person keeps one colour in the ring and in every bar. With names
-// hidden there are two: "me" and the rest of the group.
-function groupSection(data, projectId) {
+// Each person keeps one colour in the ring and in every bar. A student sees
+// two: "me" and the rest of the group.
+function groupSection(data) {
   const kindOf = new Map(data.members.map((member, index) => [member.id, member.id === null ? 'who-rest' : `who-${index % 6}`]));
   const solved = data.status.completed;
   const open = data.total - solved;
@@ -137,6 +140,17 @@ function groupSection(data, projectId) {
     { value: staff, kind: 'who-staff', name: 'Professorat', short: 'Prof.' },
     { value: rest, kind: 'seg-none', name: 'Sense finalitzar' },
   ];
+  // For the teaching staff a name leads to that person's part of the page.
+  const jump = (member) => h('button', {
+    class: 'link-button',
+    type: 'button',
+    onClick: () => {
+      const target = document.getElementById(`stat-student-${member.id}`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.focus({ preventScroll: true });
+    },
+  }, member.name);
 
   return h('div', { class: 'stats' },
     tiles([
@@ -147,20 +161,14 @@ function groupSection(data, projectId) {
     ]),
     data.total === 0 ? h('div', { class: 'empty' }, 'Aquest projecte encara no té tasques.') : [
       card('Qui ha finalitzat què',
-        !data.members_named
-          ? h('p', { class: 'muted' }, 'Hi veus les teves tasques i, plegades, les de la resta del grup.')
-          : null,
+        data.can_manage ? null : h('p', { class: 'muted' }, 'Hi veus les teves tasques i, plegades, les de la resta del grup.'),
         h('div', { class: 'stat-split' },
           ring(segments(data.members, data.staff_solved, open), data.total, `${percent(solved, data.total)}%`, `${solved} de ${data.total}`),
           h('ul', { class: 'stat-people' },
             data.members.map((member) => h('li', {},
               h('span', { class: `stat-key ${kindOf.get(member.id)}`, 'aria-hidden': 'true' }),
-              data.can_manage && member.id !== null
-                ? h('a', { href: `#/projects/${projectId}/stats/student/${member.id}` }, member.name)
-                : h('span', {}, nameOf(member)),
-              h('span', { class: 'muted' },
-                `${tasks(member.solved)} · ${percent(member.solved, data.total)}%`,
-                member.participated === null ? '' : ` · ha participat en ${member.participated} més`))),
+              data.can_manage ? jump(member) : h('span', {}, nameOf(member)),
+              h('span', { class: 'muted' }, `${tasks(member.solved)} · ${percent(member.solved, data.total)}%`))),
             data.staff_solved
               ? h('li', {}, h('span', { class: 'stat-key who-staff', 'aria-hidden': 'true' }), h('span', {}, 'Finalitzades pel professorat'),
                   h('span', { class: 'muted' }, `${tasks(data.staff_solved)} · ${percent(data.staff_solved, data.total)}%`))
@@ -176,67 +184,114 @@ function groupSection(data, projectId) {
     ]);
 }
 
+// The page of a group: the group first, and below it each of its students
+// (all of them for the teaching staff, only themself for a student).
+function groupPage(data, projectId) {
+  return [
+    groupSection(data),
+    data.can_manage && data.students.length ? h('h2', { class: 'stat-heading' }, 'Cada persona') : null,
+    data.students.map((student) => studentSection(student, data, projectId)),
+  ];
+}
+
 // ---- The whole project (teachers) --------------------------------------------------
 
 // Groups down, labels across: how much of each label each group has finished.
+// With many labels the grid scrolls sideways inside its box, and the groups
+// stay in view at its left.
 function projectSection(data) {
   if (data.groups.length === 0) return h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.');
   const heat = (value) => `heat-${Math.min(4, Math.floor(value / 20))}`;
   return h('div', { class: 'stats' },
     h('div', { class: 'notice' }, data.project.stats_visible
-      ? `L'alumnat també veu les estadístiques: cadascú les seves i les del seu grup${data.project.member_stats_visible ? ', amb el nom de cada company' : ', sense el nom dels companys'}.`
+      ? "L'alumnat també veu les estadístiques: les del seu grup i, a sota, les seves, sense les dels companys."
       : "Ara només les veu el professorat. Per mostrar-les a l'alumnat, activa «Mostra les estadístiques» a «Edita el projecte»."),
-    card('Finalitzat per grup i etiqueta',
-      h('p', { class: 'muted' }, "Percentatge de tasques finalitzades. Obre un grup per veure'n el detall i el de cada persona."),
-      h('div', { class: 'table-wrap' },
+    h('div', { class: 'stat-grid-wrap' },
         h('table', { class: 'stat-grid' },
           h('thead', {}, h('tr', {},
-            h('th', { scope: 'col' }, 'Grup'),
+            h('th', { scope: 'col', class: 'stat-grid-group' }, 'Grup'),
             h('th', { scope: 'col', class: 'num' }, 'Total'),
             data.labels.map((label) => h('th', { scope: 'col', class: 'num' }, tagChip(label))))),
           h('tbody', {}, data.groups.map((group) =>
             h('tr', {},
-              h('th', { scope: 'row' },
-                h('a', { href: `#/projects/${data.project.id}/stats/group/${group.id}` }, groupLabel(group.group_number, group.name)),
-                h('div', { class: 'muted' }, group.members.map((member) => member.name).join(', '))),
+              h('th', { scope: 'row', class: 'stat-grid-group' },
+                h('div', { class: 'group-cell' },
+                  h('div', {},
+                    h('div', {}, groupLabel(group.group_number, group.name)),
+                    h('div', { class: 'muted' }, group.members.map((member) => member.name).join(', '))),
+                  h('a', {
+                    class: 'btn small',
+                    href: `#/projects/${data.project.id}/stats/group/${group.id}`,
+                    'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}`,
+                  }, 'Estadístiques'))),
               h('td', { class: `num stat-heat ${heat(group.percent)}`, title: `${group.status.completed} de ${group.total}` }, `${group.percent}%`),
               data.labels.map((label) => {
                 const cell = group.labels[label.id];
                 const value = percent(cell.solved, cell.total);
                 return h('td', { class: `num stat-heat ${heat(value)}`, title: `${cell.solved} de ${cell.total}` }, cell.total ? `${value}%` : '–');
-              }))))))));
+              })))))));
 }
 
 // ---- Pages --------------------------------------------------------------------------
 
 // Content that reads itself again whenever a board of the project changes.
-async function live(projectId, read) {
+// `after` runs each time it has been drawn.
+async function live(projectId, read, after = () => {}) {
   const holder = h('div', {}, await read());
-  followProjects(holder, [Number(projectId)], async () => holder.replaceChildren(await read()));
+  followProjects(holder, [Number(projectId)], async () => {
+    holder.replaceChildren(...[await read()].flat(Infinity).filter(Boolean));
+    after();
+  });
   return holder;
 }
 
-// The statistics tab of the project page (teachers).
-export const liveProjectStats = (projectId) =>
-  live(projectId, async () => projectSection(await api.get(`/api/projects/${projectId}/stats`)));
-
-const heading = (text) => h('h2', { class: 'stat-heading' }, text);
-
-async function studentAndGroup(projectId, studentId, mine) {
-  const student = await api.get(`/api/projects/${projectId}/students/${studentId}/stats`);
-  const group = await api.get(`/api/groups/${student.group.id}/stats`);
-  return { student, group, content: [
-    heading(mine ? 'Les meves tasques' : 'Les seves tasques'),
-    studentSection(student, mine),
-    heading(mine ? 'El meu grup' : groupLabel(group.group.group_number, group.group.name)),
-    groupSection(group, projectId),
-  ] };
+// The statistics tab of the project page (teachers). Only the page scrolls
+// up and down: once the header of the grid has scrolled out it is kept just
+// under the top bar, down to the last row (as in the progress matrix).
+export async function liveProjectStats(projectId, ctx) {
+  let holder = null;
+  function stick() {
+    const table = holder && holder.querySelector('.stat-grid');
+    if (!table) return;
+    const head = table.tHead;
+    const bar = document.querySelector('.topbar');
+    const under = bar ? bar.getBoundingClientRect().bottom : 0;
+    const lastRow = table.tBodies[0].lastElementChild;
+    const most = table.offsetHeight - head.offsetHeight - (lastRow ? lastRow.offsetHeight : 0);
+    const shift = Math.max(0, Math.min(under - table.getBoundingClientRect().top, most));
+    table.style.setProperty('--stick', `${Math.round(shift)}px`);
+    table.classList.toggle('stuck', shift > 0);
+  }
+  let frame = null;
+  const onScroll = () => {
+    if (frame === null) frame = requestAnimationFrame(() => { frame = null; stick(); });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  ctx.onLeave(() => {
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('resize', onScroll);
+    if (frame !== null) cancelAnimationFrame(frame);
+  });
+  holder = await live(projectId, async () => projectSection(await api.get(`/api/projects/${projectId}/stats`)), stick);
+  return holder;
 }
 
-// Page for students, who have no project page of their own: their numbers
-// and those of their group.
-export async function renderStudentStats(view, project, ctx) {
-  const read = async () => (await studentAndGroup(project.id, ctx.user.id, true)).content;
+// The first read is already made when the page is built; later ones are new.
+function reader(first, again) {
+  let used = false;
+  return async () => {
+    const data = used ? await again() : first;
+    used = true;
+    return data;
+  };
+}
+
+// Page for students, who have no project page of their own: their group and,
+// below it, their own numbers.
+export async function renderStudentStats(view, project) {
+  const path = `/api/groups/${project.my_group_id}/stats`;
+  const data = reader(await api.get(path), () => api.get(path));
   append(view,
     h('div', { class: 'page-header' },
       h('div', { class: 'titles' },
@@ -244,44 +299,30 @@ export async function renderStudentStats(view, project, ctx) {
           h('a', { href: '#/' }, 'Els meus projectes'), ' / ',
           h('a', { href: `#/groups/${project.my_group_id}` }, project.name)),
         h('h1', {}, 'Estadístiques'))),
-    await live(project.id, read));
+    await live(project.id, async () => groupPage(await data(), project.id)));
 }
 
-// Pages for teachers below the project: one group, or one student.
+// Page of one group, for the teaching staff (a student who opens it gets the
+// same as on their own page).
 export async function renderStatsDetail(view, [projectId, kind, id]) {
-  const crumbs = (project) => h('div', { class: 'breadcrumb' },
-    h('a', { href: '#/' }, 'Projectes'), ' / ',
-    h('a', { href: `#/projects/${projectId}/stats` }, project.name), ' / Estadístiques');
-
-  if (kind === 'group') {
-    const first = await api.get(`/api/groups/${id}/stats`);
-    let used = false;
-    const read = async () => {
-      const data = used ? await api.get(`/api/groups/${id}/stats`) : first;
-      used = true;
-      return groupSection(data, projectId);
-    };
-    append(view,
-      h('div', { class: 'page-header' },
-        h('div', { class: 'titles' }, crumbs(first.project), h('h1', {}, groupLabel(first.group.group_number, first.group.name))),
-        h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/groups/${id}` }, 'Obre el tauler'))),
-      await live(projectId, read));
+  if (kind === 'student') {
+    // There used to be a page per student: it is now part of the group's.
+    const project = await api.get(`/api/projects/${projectId}`);
+    const group = project.groups.find((one) => one.students.some((student) => String(student.id) === id));
+    window.location.replace(group ? `#/projects/${projectId}/stats/group/${group.id}` : `#/projects/${projectId}/stats`);
     return;
   }
-
-  const first = await studentAndGroup(projectId, id, false);
-  let used = false;
-  const read = async () => {
-    const data = used ? await studentAndGroup(projectId, id, false) : first;
-    used = true;
-    return data.content;
-  };
+  const path = `/api/groups/${id}/stats`;
+  const first = await api.get(path);
+  const data = reader(first, () => api.get(path));
   append(view,
     h('div', { class: 'page-header' },
-      h('div', { class: 'titles' }, crumbs(first.student.project), h('h1', {}, first.student.student.name)),
-      h('div', { class: 'actions' },
-        first.student.can_manage
-          ? h('a', { class: 'btn', href: `#/projects/${projectId}/students/${id}` }, "Detall de l'activitat")
-          : null)),
-    await live(projectId, read));
+      h('div', { class: 'titles' },
+        h('div', { class: 'breadcrumb' },
+          h('a', { href: '#/' }, first.can_manage ? 'Projectes' : 'Els meus projectes'), ' / ',
+          h('a', { href: first.can_manage ? `#/projects/${projectId}/stats` : `#/groups/${id}` }, first.project.name),
+          first.can_manage ? ' / Estadístiques' : null),
+        h('h1', {}, groupLabel(first.group.group_number, first.group.name))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/groups/${id}` }, 'Obre el tauler'))),
+    await live(projectId, async () => groupPage(await data(), projectId)));
 }

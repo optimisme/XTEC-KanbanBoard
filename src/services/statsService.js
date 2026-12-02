@@ -2,9 +2,8 @@ import { db } from '../db/pool.js';
 import * as groupRepo from '../repositories/groupRepository.js';
 import * as statsRepo from '../repositories/statsRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
-import * as userRepo from '../repositories/userRepository.js';
-import { forbidden, notFound } from '../utils/errors.js';
-import { groupAccess, managerAccess, projectAccess } from './accessService.js';
+import { forbidden } from '../utils/errors.js';
+import { groupAccess, managerAccess } from './accessService.js';
 
 // Statistics of a project, of each of its groups and of each student. They
 // are worked out from the same facts the boards show, with these rules:
@@ -96,7 +95,6 @@ const publicProject = (project) => ({
   name: project.name,
   status: project.status,
   stats_visible: Boolean(project.stats_visible),
-  member_stats_visible: Boolean(project.member_stats_visible),
 });
 // The teaching staff always see the statistics; students when the project shows them.
 function assertVisible(access) {
@@ -142,9 +140,11 @@ export async function project(user, projectId) {
   };
 }
 
-// One group. Its own students see it too: with every member by name when the
-// project shows that, and otherwise with their own numbers next to those of
-// the rest of the group taken together.
+// One group, and below it each of its students: what they solved and took
+// part in, as a whole and under each label. The teaching staff get every
+// member, by name. A student of the group gets the group with their own
+// numbers next to those of the rest taken together, and below it only
+// themself.
 export async function group(user, groupId) {
   const access = await groupAccess(db, user, groupId);
   assertVisible(access);
@@ -153,22 +153,17 @@ export async function group(user, groupId) {
     groupRepo.members(db, groupId),
   ]);
   const summary = summarize(tasks, members, labels);
-  const named = access.canManage || Boolean(access.project.member_stats_visible);
 
-  // The people shown: everybody, or "me" and "the rest".
+  // The people of the charts: everybody, or "me" and "the rest".
   const REST = { id: null, name: 'Resta del grup' };
-  const shown = named ? members : [...members.filter((member) => member.id === user.id), REST];
+  const shown = access.canManage ? members : [...members.filter((member) => member.id === user.id), REST];
   const present = (people) => shown.map((member) => {
     const ids = member.id === null ? members.filter((other) => other.id !== user.id).map((other) => other.id) : [member.id];
-    const sum = (key) => ids.reduce((total, id) => total + people.get(id)[key], 0);
     return {
       id: member.id,
       name: member.name,
       is_me: member.id === user.id,
-      solved: sum('solved'),
-      // Not for several people together: one task would count once for each.
-      participated: member.id === null ? null : sum('participated'),
-      solo: member.id === null ? null : sum('solo'),
+      solved: ids.reduce((total, id) => total + people.get(id).solved, 0),
     };
   });
 
@@ -176,7 +171,6 @@ export async function group(user, groupId) {
     project: publicProject(access.project),
     group: publicGroup(access.group),
     can_manage: access.canManage,
-    members_named: named,
     total: summary.total,
     status: summary.status,
     staff_solved: summary.staff,
@@ -186,39 +180,22 @@ export async function group(user, groupId) {
       const own = summary.byLabel.get(label.id);
       return { ...label, total: own.total, staff_solved: own.staff, active: own.active, pending: own.pending, members: present(own.people) };
     }),
-  };
-}
-
-// One student: what they solved and took part in, as a whole and under each
-// label. For the project's teachers and for the student themself.
-export async function student(user, projectId, studentId) {
-  const access = await projectAccess(db, user, projectId);
-  if (!access.canManage && user.id !== studentId) throw forbidden();
-  assertVisible(access);
-  const [person, ownGroup] = await Promise.all([
-    userRepo.findById(db, studentId),
-    groupRepo.findStudentGroup(db, projectId, studentId),
-  ]);
-  if (!person || !ownGroup) throw notFound("Aquesta persona no és a cap grup d'aquest projecte.");
-
-  const [{ tasks, labels }, members] = await Promise.all([facts(projectId, ownGroup.id), groupRepo.members(db, ownGroup.id)]);
-  const summary = summarize(tasks, members, labels);
-  const own = summary.people.get(studentId);
-  return {
-    project: publicProject(access.project),
-    group: publicGroup(ownGroup),
-    can_manage: access.canManage,
-    student: { id: person.id, name: person.name },
-    total: summary.total,
-    solved: own.solved,
-    participated: own.participated,
-    involved: own.solved + own.participated,
-    solo: own.solo,
-    group_solved: summary.status.completed,
-    labels: labels.map((label) => {
-      const entry = summary.byLabel.get(label.id);
-      const mine = entry.people.get(studentId);
-      return { ...label, total: entry.total, solved: mine.solved, participated: mine.participated };
+    students: members.filter((member) => access.canManage || member.id === user.id).map((member) => {
+      const own = summary.people.get(member.id);
+      return {
+        id: member.id,
+        name: member.name,
+        is_me: member.id === user.id,
+        solved: own.solved,
+        participated: own.participated,
+        involved: own.solved + own.participated,
+        solo: own.solo,
+        labels: labels.map((label) => {
+          const entry = summary.byLabel.get(label.id);
+          const mine = entry.people.get(member.id);
+          return { ...label, total: entry.total, solved: mine.solved, participated: mine.participated };
+        }),
+      };
     }),
   };
 }

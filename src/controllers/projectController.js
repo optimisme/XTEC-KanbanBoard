@@ -173,10 +173,6 @@ export async function groupStats(req, res) {
   res.json(await statsService.group(req.user, groupId(req)));
 }
 
-export async function studentStats(req, res) {
-  res.json(await statsService.student(req.user, projectId(req), v.id(req.params.userId, 'alumne')));
-}
-
 export async function contributions(req, res) {
   res.json(await supervisionService.contributions(req.user, projectId(req), v.id(req.params.userId, 'alumne')));
 }
