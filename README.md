@@ -64,7 +64,7 @@ les còpies comencen ocults.
 per grup i una columna per tasca, amb l'estat de cadascuna. Es pot filtrar
 per etiqueta.
 
-![Matriu de progrés amb tres grups i onze tasques](assets/03-matriu.png)
+![Matriu de progrés amb tres grups i onze tasques: al costat de cada grup, el seu progrés i el repartiment de la feina](assets/03-matriu.png)
 
 ### Tasques compartides
 
@@ -155,6 +155,8 @@ del grup. Cada persona es compara amb aquesta part amb un marge del 20% (mai
 menys d'una tasca), ningú amb menys de mitja tasca es considera equilibrat, i
 no es valora fins que hi ha, de mitjana, una tasca finalitzada per persona.
 L'alumnat veu el repartiment del seu grup tal com és, amb tots els membres.
+
+![Estadístiques d'un grup: el repartiment de la feina amb l'ideal i el marge, les tasques finalitzades per setmana i per etiqueta, i a sota cada persona](assets/12-estadistiques.png)
 
 ### Tasques bloquejades
 
