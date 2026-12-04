@@ -255,8 +255,9 @@ function timeCard(data, kindOf) {
           h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } },
             // Each part says how much it is, by day too: a task shared by two
             // people shows as two halves, and without the numbers that reads
-            // as two people for one task. Only a part too short has none.
-            most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
+            // as two people for one task. Only a part too short for its
+            // number has none, however many tasks the tallest column has.
+            part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
         h('div', { class: 'week-label' }, label(step.date)));
     });
   }
