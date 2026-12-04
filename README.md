@@ -124,7 +124,7 @@ a un company o afegir-hi col·laboradors.
 ### Estadístiques
 
 Cada grup té una pàgina d'estadístiques amb gràfics. El professorat hi arriba
-des del botó *Estadístiques* de cada grup a la *Matriu de progrés*, que també mostra,
+des del botó *Stats* de cada grup a la *Matriu de progrés*, que també mostra,
 al costat de cada grup, el seu **progrés** (percentatge de tasques
 finalitzades) i l'**equitat** (si la feina hi està repartida de manera
 equilibrada). La pàgina d'un grup mostra:

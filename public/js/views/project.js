@@ -564,8 +564,13 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
           h('table', { class: 'matrix' },
             h('thead', {}, h('tr', {},
               h('th', { class: 'group-head', scope: 'col' }, 'Grup'),
-              h('th', { class: 'matrix-figure', scope: 'col' }, 'Progrés'),
-              h('th', { class: 'matrix-figure', scope: 'col', title: 'Com es reparteix la feina dins del grup' }, 'Equitat'),
+              h('th', { class: 'matrix-figure', scope: 'col', title: 'Tasques finalitzades del grup' },
+                h('div', { class: 'col-title' }, 'Progrés'),
+                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '\u00a0')),
+              // Turned, like the tasks: its labels are turned too, so it is as narrow as they are.
+              h('th', { class: 'matrix-turned', scope: 'col', title: 'Com es reparteix la feina dins del grup' },
+                h('div', { class: 'col-title' }, 'Equitat'),
+                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '\u00a0')),
               matrix.tasks.map((t) => h('th', { scope: 'col', title: t.title },
                 h('div', { class: 'col-title' }, t.title),
                 h('span', { class: 'col-num' }, String(t.position)))))),
@@ -575,13 +580,13 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
                 h('div', { class: 'group-cell' },
                   h('span', { class: 'group-cell-actions' },
                     h('a', { class: 'btn tiny', href: `#/groups/${group.id}`, 'aria-label': `Taulell del ${groupLabel(group.group_number, group.name)}` }, 'Taulell'),
-                    h('a', { class: 'btn tiny', href: `#/projects/${project.id}/stats/group/${group.id}`, 'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}` }, 'Estadístiques')),
+                    h('a', { class: 'btn tiny', href: `#/projects/${project.id}/stats/group/${group.id}`, 'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}` }, 'Stats')),
                   h('strong', {}, groupLabel(group.group_number, group.name)),
                   h('small', { class: 'group-cell-people' }, group.students.map((s) => s.name).join(', ')))),
               // How far the group is (of all its tasks, whatever the filter) and
               // how its finished work is shared out among its members.
               h('td', { class: `matrix-figure stat-heat heat-${Math.min(4, Math.floor(group.percent / 20))}`, title: `${group.completed} de ${group.total} tasques finalitzades` }, `${group.percent}%`),
-              h('td', { class: 'matrix-figure' }, balanceLabel(group.balance)),
+              h('td', { class: 'matrix-turned' }, balanceLabel(group.balance)),
               matrix.tasks.map((t) => {
                 const cell = group.cells[t.id];
                 const label = `${groupLabel(group.group_number, group.name)} · ${t.title}: ${STATUS_LABELS[cell.status]}${cell.responsible_name ? ` (${cell.responsible_name})` : ''}`;

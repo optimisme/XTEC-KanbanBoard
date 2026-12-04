@@ -483,7 +483,11 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
    and written across, not turned. */
 .matrix thead th.matrix-figure { min-width: 0; max-width: none; padding: 6px 5px; text-align: center; font-size: 0.78rem; color: var(--strip-text); }
 .matrix td.matrix-figure { padding: 6px 5px; text-align: center; white-space: nowrap; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
-.matrix td.matrix-figure .share-state { padding: 1px 7px; }
+/* The equity of a group, turned a quarter like the titles of the tasks (it
+   reads from the bottom up), so its column is as narrow as one of theirs. */
+.matrix td.matrix-turned { padding: 4px 2px; text-align: center; }
+.matrix td.matrix-turned > span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 0.78rem; }
+.matrix td.matrix-turned .share-state { padding: 7px 1px; }
 .matrix td.stat-heat { border-left: 0; }
 .group-cell-actions { display: flex; justify-content: flex-end; gap: 6px; }
 /* A group in the first column of the matrix, in three lines: the buttons that
