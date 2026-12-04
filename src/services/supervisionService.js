@@ -7,6 +7,7 @@ import * as userRepo from '../repositories/userRepository.js';
 import { forbidden, notFound } from '../utils/errors.js';
 import * as v from '../validators/index.js';
 import { managerAccess, projectAccess } from './accessService.js';
+import { overview } from './statsService.js';
 import { equalShare, facts, UNTAGGED, workOn } from './workShare.js';
 
 // Progress matrix: one row per group, one column per shared task (in the
@@ -22,7 +23,12 @@ export async function matrix(user, projectId, query) {
     supervisionRepo.matrixCells(db, projectId),
     tagRepo.listForProject(db, projectId),
   ]);
-  const taskTags = await tagRepo.mapForTasks(db, allTasks.map((t) => t.id));
+  // Next to its row of tasks each group has its progress and how its work
+  // is shared out (of all its tasks, whatever the filter).
+  const [taskTags, figures] = await Promise.all([
+    tagRepo.mapForTasks(db, allTasks.map((t) => t.id)),
+    overview(projectId, groups, members),
+  ]);
   // A task keeps its number in the project's global order (the one its card
   // shows on every board) also when the matrix is filtered by tag.
   const tasks = allTasks
@@ -52,6 +58,7 @@ export async function matrix(user, projectId, query) {
       group_number: g.group_number,
       name: g.name,
       students: members.get(g.id) || [],
+      ...figures.get(g.id),
       cells: byGroup.get(g.id),
     })),
   };

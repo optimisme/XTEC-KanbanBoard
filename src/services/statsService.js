@@ -1,10 +1,10 @@
 import { db } from '../db/pool.js';
 import * as groupRepo from '../repositories/groupRepository.js';
 import { forbidden } from '../utils/errors.js';
-import { groupAccess, managerAccess } from './accessService.js';
+import { groupAccess } from './accessService.js';
 import { equalShare, facts, round, STAFF, workOn } from './workShare.js';
 
-// Statistics of a project, of each of its groups and of each student, worked
+// Statistics of each group of a project and of each of its students, worked
 // out from the same facts the boards show. Everything about a person is in
 // the one unit of workShare.js: their credit, the part of the finished tasks
 // that is theirs. A task with several tags counts once under each of them, so
@@ -98,45 +98,24 @@ function assertVisible(access) {
 
 const publicGroup = (group) => ({ id: group.id, group_number: group.group_number, name: group.name });
 
-// The whole project, for its teachers: every group with its progress, as a
-// whole and under each label.
-export async function project(user, projectId) {
-  const access = await managerAccess(db, user, projectId);
-  const [{ tasks, labels }, groups, members] = await Promise.all([
-    facts(projectId),
-    groupRepo.listByProject(db, projectId),
-    groupRepo.membersByProject(db, projectId),
-  ]);
-  const totals = new Map(labels.map((label) => [label.id, 0]));
-  const rows = groups.map((group) => {
-    const own = tasks.filter((task) => task.group_id === group.id);
-    const people = members.get(group.id) || [];
-    const summary = summarize(own, people, labels);
-    for (const [id, label] of summary.byLabel) totals.set(id, Math.max(totals.get(id), label.total));
-    return {
-      ...publicGroup(group),
-      members: people.map((member) => ({ id: member.id, name: member.name })),
-      total: summary.total,
-      status: summary.status,
+// Every group of a project in two figures, for the progress matrix: how much
+// of its tasks it has finished, and how the finished work is shared out
+// inside it (how many members are outside the margin of an equal part; null
+// for a group of one). A Map of group id -> { percent, completed, total, balance }.
+export async function overview(projectId, groups, members) {
+  const { tasks, labels } = await facts(projectId);
+  return new Map(groups.map((group) => {
+    const summary = summarize(tasks.filter((task) => task.group_id === group.id), members.get(group.id) || [], labels);
+    return [group.id, {
       percent: summary.total ? Math.round((summary.status.completed / summary.total) * 100) : 0,
-      // How the finished work is shared out: how many members are outside
-      // the margin of an equal part (null for a group of one).
+      completed: summary.status.completed,
+      total: summary.total,
       balance: summary.fair && {
         measured: summary.fair.measured,
         outside: [...summary.people.values()].filter((person) => ['under', 'over'].includes(summary.fair.stateOf(person.credit))).length,
       },
-      labels: Object.fromEntries([...summary.byLabel].map(([id, label]) => [id, {
-        total: label.total,
-        solved: label.total - label.active - label.pending,
-        active: label.active,
-      }])),
-    };
-  });
-  return {
-    project: publicProject(access.project),
-    labels: labels.map((label) => ({ ...label, total: totals.get(label.id) })),
-    groups: rows,
-  };
+    }];
+  }));
 }
 
 // One group, and below it each of its students. The group is the same for

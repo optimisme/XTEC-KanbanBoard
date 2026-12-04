@@ -315,95 +315,14 @@ function groupPage(data, projectId) {
   ];
 }
 
-// ---- The whole project (teachers) --------------------------------------------------
-
-// Groups down, labels across: how much of each label each group has finished.
-// With many labels the grid scrolls sideways inside its box, and the groups
-// stay in view at its left.
-function projectSection(data) {
-  if (data.groups.length === 0) return h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.');
-  const heat = (value) => `heat-${Math.min(4, Math.floor(value / 20))}`;
-  // How the finished work is shared out inside the group, in a word.
-  const balance = (state) => {
-    if (!state) return h('span', { class: 'muted', title: "Grup d'una sola persona" }, '–');
-    if (!state.measured) return h('span', { class: 'muted', title: 'Cal, de mitjana, una tasca finalitzada per persona' }, 'Aviat');
-    return state.outside === 0
-      ? h('span', { class: 'share-state balanced' }, 'Equilibrat')
-      : h('span', { class: 'share-state under' }, `${state.outside} fora del marge`);
-  };
-  return h('div', { class: 'stats' },
-    h('div', { class: 'notice' }, data.project.stats_visible
-      ? "L'alumnat també veu les estadístiques: les del seu grup i, a sota, les seves, sense les dels companys."
-      : "Ara només les veu el professorat. Per mostrar-les a l'alumnat, activa «Mostra les estadístiques» a «Edita el projecte»."),
-    h('div', { class: 'stat-grid-wrap' },
-        h('table', { class: 'stat-grid' },
-          h('thead', {}, h('tr', {},
-            h('th', { scope: 'col', class: 'stat-grid-group' }, 'Grup'),
-            h('th', { scope: 'col', class: 'num' }, 'Total'),
-            h('th', { scope: 'col', class: 'num' }, 'Repartiment'),
-            data.labels.map((label) => h('th', { scope: 'col', class: 'num' }, tagChip(label))))),
-          h('tbody', {}, data.groups.map((group) =>
-            h('tr', {},
-              h('th', { scope: 'row', class: 'stat-grid-group' },
-                h('div', { class: 'group-cell' },
-                  h('strong', {}, groupLabel(group.group_number, group.name)),
-                  h('a', {
-                    class: 'btn tiny',
-                    href: `#/projects/${data.project.id}/stats/group/${group.id}`,
-                    'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}`,
-                  }, 'Stats'),
-                  h('small', { class: 'group-cell-people muted' }, group.members.map((member) => member.name).join(', ')))),
-              h('td', { class: `num stat-heat ${heat(group.percent)}`, title: `${group.status.completed} de ${group.total}` }, `${group.percent}%`),
-              h('td', { class: 'num stat-balance' }, balance(group.balance)),
-              data.labels.map((label) => {
-                const cell = group.labels[label.id];
-                const value = percent(cell.solved, cell.total);
-                return h('td', { class: `num stat-heat ${heat(value)}`, title: `${cell.solved} de ${cell.total}` }, cell.total ? `${value}%` : '–');
-              })))))));
-}
-
 // ---- Pages --------------------------------------------------------------------------
 
 // Content that reads itself again whenever a board of the project changes.
-// `after` runs each time it has been drawn.
-async function live(projectId, read, after = () => {}) {
+async function live(projectId, read) {
   const holder = h('div', {}, await read());
   followProjects(holder, [Number(projectId)], async () => {
     holder.replaceChildren(...[await read()].flat(Infinity).filter(Boolean));
-    after();
   });
-  return holder;
-}
-
-// The statistics tab of the project page (teachers). Only the page scrolls
-// up and down: once the header of the grid has scrolled out it is kept just
-// under the top bar, down to the last row (as in the progress matrix).
-export async function liveProjectStats(projectId, ctx) {
-  let holder = null;
-  function stick() {
-    const table = holder && holder.querySelector('.stat-grid');
-    if (!table) return;
-    const head = table.tHead;
-    const bar = document.querySelector('.topbar');
-    const under = bar ? bar.getBoundingClientRect().bottom : 0;
-    const lastRow = table.tBodies[0].lastElementChild;
-    const most = table.offsetHeight - head.offsetHeight - (lastRow ? lastRow.offsetHeight : 0);
-    const shift = Math.max(0, Math.min(under - table.getBoundingClientRect().top, most));
-    table.style.setProperty('--stick', `${Math.round(shift)}px`);
-    table.classList.toggle('stuck', shift > 0);
-  }
-  let frame = null;
-  const onScroll = () => {
-    if (frame === null) frame = requestAnimationFrame(() => { frame = null; stick(); });
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  ctx.onLeave(() => {
-    window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('resize', onScroll);
-    if (frame !== null) cancelAnimationFrame(frame);
-  });
-  holder = await live(projectId, async () => projectSection(await api.get(`/api/projects/${projectId}/stats`)), stick);
   return holder;
 }
 
@@ -439,7 +358,7 @@ export async function renderStatsDetail(view, [projectId, kind, id]) {
     // There used to be a page per student: it is now part of the group's.
     const project = await api.get(`/api/projects/${projectId}`);
     const group = project.groups.find((one) => one.students.some((student) => String(student.id) === id));
-    window.location.replace(group ? `#/projects/${projectId}/stats/group/${group.id}` : `#/projects/${projectId}/stats`);
+    window.location.replace(group ? `#/projects/${projectId}/stats/group/${group.id}` : `#/projects/${projectId}`);
     return;
   }
   const path = `/api/groups/${id}/stats`;
@@ -450,7 +369,7 @@ export async function renderStatsDetail(view, [projectId, kind, id]) {
       h('div', { class: 'titles' },
         h('div', { class: 'breadcrumb' },
           h('a', { href: '#/' }, first.can_manage ? 'Projectes' : 'Els meus projectes'), ' / ',
-          h('a', { href: first.can_manage ? `#/projects/${projectId}/stats` : `#/groups/${id}` }, first.project.name),
+          h('a', { href: first.can_manage ? `#/projects/${projectId}` : `#/groups/${id}` }, first.project.name),
           first.can_manage ? ' / Estadístiques' : null),
         h('h1', {}, groupLabel(first.group.group_number, first.group.name))),
       h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/groups/${id}` }, 'Obre el tauler'))),

@@ -99,7 +99,6 @@ router.get('/blocked-tasks', projects.blockedTasks);
 router.get('/projects/:projectId/students/:userId/contributions', projects.contributions);
 
 // Statistics
-router.get('/projects/:projectId/stats', projects.projectStats);
 router.get('/groups/:groupId/stats', projects.groupStats);
 
 export default router;

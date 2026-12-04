@@ -165,10 +165,6 @@ export async function blockedTasks(req, res) {
   res.json(await supervisionService.blocked(req.user));
 }
 
-export async function projectStats(req, res) {
-  res.json(await statsService.project(req.user, projectId(req)));
-}
-
 export async function groupStats(req, res) {
   res.json(await statsService.group(req.user, groupId(req)));
 }

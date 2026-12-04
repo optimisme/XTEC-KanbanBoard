@@ -98,20 +98,19 @@ test('students see the statistics unless the project hides them', async () => {
   await configure({ stats_visible: true });
 });
 
-test('the project, for its teachers: each group under each label', async () => {
-  const stats = (await teacher.get(`/api/projects/${s.project.id}/stats`)).body;
-  assert.deepEqual(stats.labels.map((l) => [l.name, l.total]), [['Databases', 2], ['Programming', 2]]);
-  const [first, second] = stats.groups;
-  assert.equal(first.percent, 100);
-  assert.equal(second.percent, 0);
-  assert.deepEqual(first.labels[label(stats, 'Programming').id], { total: 2, solved: 2, active: 0 });
+test('the progress matrix says of each group how far it is and how its work is shared out', async () => {
+  const matrix = (await teacher.get(`/api/projects/${s.project.id}/matrix`)).body;
+  const [first, second] = matrix.groups;
+  assert.deepEqual([first.percent, first.completed, first.total], [100, 3, 3]);
   // Nobody of the first group is outside the margin; a group of one has no balance.
   assert.deepEqual(first.balance, { measured: true, outside: 0 });
-  assert.equal(second.balance, null);
+  assert.deepEqual([second.percent, second.balance], [0, null]);
+  // The same whatever tag the tasks are filtered by.
+  const filtered = (await teacher.get(`/api/projects/${s.project.id}/matrix?tag_id=${s.tags.databases.id}`)).body;
+  assert.deepEqual([filtered.groups[0].percent, filtered.groups[0].total], [100, 3]);
 });
 
 test('statistics follow the access rules of the boards', async () => {
-  assert.equal((await student1.get(`/api/projects/${s.project.id}/stats`)).status, 403);
   assert.equal((await student3.get(`/api/groups/${s.group0.id}/stats`)).status, 403);
   const other = await login(s.users.otherTeacher.email);
   assert.equal((await other.get(`/api/groups/${s.group0.id}/stats`)).status, 403);

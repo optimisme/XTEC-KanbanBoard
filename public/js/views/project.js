@@ -11,15 +11,24 @@ import { emailSuggestions } from '../people.js';
 import { academicYearSelect, openProjectForm } from './projects.js';
 import { openDefinition, openImport, openTaskEditor } from './taskEditor.js';
 import { liveRanking, renderStudentRanking } from './ranking.js';
-import { liveProjectStats, renderStudentStats } from './stats.js';
+import { renderStudentStats } from './stats.js';
 import { openTaskModal } from './taskModal.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// How the finished work of a group is shared out among its members, in a word.
+function balanceLabel(state) {
+  if (!state) return h('span', { class: 'muted', title: "Grup d'una sola persona" }, '–');
+  if (!state.measured) return h('span', { class: 'muted', title: 'Cal, de mitjana, una tasca finalitzada per persona' }, 'Aviat');
+  return state.outside === 0
+    ? h('span', { class: 'share-state balanced' }, 'Equilibrat')
+    : h('span', { class: 'share-state under', title: `${plural(state.outside, 'persona', 'persones')} fora del marge` }, `${state.outside} fora`);
+}
+
 export async function renderProject(view, [projectId, tabParam], ctx) {
   // The progress matrix comes first and is what opens by default.
   const tabs = [
-    ['matrix', 'Matriu de progrés'], ['stats', 'Estadístiques'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
+    ['matrix', 'Matriu de progrés'], ['ranking', 'Insígnies'], ['description', 'Descripció'], ['groups', 'Grups'],
     ['tasks', 'Tasques'], ['students', 'Alumnat'], ['settings', 'Configuració'],
   ];
   const tab = tabs.some(([key]) => key === tabParam) ? tabParam : 'matrix';
@@ -69,7 +78,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     content
   );
 
-  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, stats: async () => { append(content, await liveProjectStats(project.id, ctx)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
+  const renderers = { ranking: async () => { append(content, await liveRanking(project.id)); }, description: descriptionTab, groups: groupsTab, tasks: tasksTab, matrix: matrixTab, students: studentsTab, settings: settingsTab };
   await renderers[tab]();
 
   // ---- Description -------------------------------------------------------------
@@ -555,6 +564,8 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
           h('table', { class: 'matrix' },
             h('thead', {}, h('tr', {},
               h('th', { class: 'group-head', scope: 'col' }, 'Grup'),
+              h('th', { class: 'matrix-figure', scope: 'col' }, 'Progrés'),
+              h('th', { class: 'matrix-figure', scope: 'col', title: 'Com es reparteix la feina dins del grup' }, 'Equitat'),
               matrix.tasks.map((t) => h('th', { scope: 'col', title: t.title },
                 h('div', { class: 'col-title' }, t.title),
                 h('span', { class: 'col-num' }, String(t.position)))))),
@@ -562,8 +573,14 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
               h('th', { class: 'group-head', scope: 'row' },
                 h('div', { class: 'group-cell' },
                   h('strong', {}, groupLabel(group.group_number, group.name)),
-                  h('a', { class: 'btn tiny', href: `#/groups/${group.id}`, 'aria-label': `Taulell del ${groupLabel(group.group_number, group.name)}` }, 'Taulell'),
+                  h('span', { class: 'group-cell-actions' },
+                    h('a', { class: 'btn tiny', href: `#/groups/${group.id}`, 'aria-label': `Taulell del ${groupLabel(group.group_number, group.name)}` }, 'Taulell'),
+                    h('a', { class: 'btn tiny', href: `#/projects/${project.id}/stats/group/${group.id}`, 'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}` }, 'Stats')),
                   h('small', { class: 'group-cell-people' }, group.students.map((s) => s.name).join(', ')))),
+              // How far the group is (of all its tasks, whatever the filter) and
+              // how its finished work is shared out among its members.
+              h('td', { class: `matrix-figure stat-heat heat-${Math.min(4, Math.floor(group.percent / 20))}`, title: `${group.completed} de ${group.total} tasques finalitzades` }, `${group.percent}%`),
+              h('td', { class: 'matrix-figure' }, balanceLabel(group.balance)),
               matrix.tasks.map((t) => {
                 const cell = group.cells[t.id];
                 const label = `${groupLabel(group.group_number, group.name)} · ${t.title}: ${STATUS_LABELS[cell.status]}${cell.responsible_name ? ` (${cell.responsible_name})` : ''}`;

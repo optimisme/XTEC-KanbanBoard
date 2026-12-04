@@ -123,18 +123,18 @@ a un company o afegir-hi col·laboradors.
 
 ### Estadístiques
 
-La pestanya *Estadístiques* del projecte mostra, amb gràfics, què ha fet cada
-grup i cada persona:
+Cada grup té una pàgina d'estadístiques amb gràfics. El professorat hi arriba
+des del botó *Stats* de cada grup a la *Matriu de progrés*, que també mostra,
+al costat de cada grup, el seu **progrés** (percentatge de tasques
+finalitzades) i l'**equitat** (si la feina hi està repartida de manera
+equilibrada). La pàgina d'un grup mostra:
 
-- **El projecte** (professorat): una graella de grups per etiquetes amb el
-  percentatge de tasques finalitzades i, per a cada grup, si la feina hi està
-  repartida de manera equilibrada. El botó *Stats* de cada grup l'obre.
-- **Un grup**: tasques finalitzades, en curs, bloquejades i sense responsable;
-  un anell amb la part de cada membre i el que queda per fer; com s'ha
-  repartit la feina; les tasques finalitzades cada setmana, i una barra per
-  etiqueta amb les persones una al costat de l'altra. A sota, per a **cada
-  persona**, la feina que ha finalitzat, les tasques que té obertes i la seva part de la feina del
-  grup, també per etiqueta.
+- **El grup**: tasques finalitzades, en curs, bloquejades i sense responsable;
+  com s'ha repartit la feina, amb un anell del que ha fet cada membre i el que
+  queda per fer; les tasques finalitzades cada setmana, i una barra per
+  etiqueta amb les persones una al costat de l'altra.
+- **Cada persona** del grup, a sota: la feina que ha finalitzat, les tasques
+  que té obertes i la seva part de la feina del grup, també per etiqueta.
 
 El professorat les veu sempre. L'alumnat només si el projecte té activat
 *Mostra les estadístiques a l'alumnat* (ho està si no es canvia): llavors cada
@@ -629,7 +629,7 @@ amb `GET /api/session`).
 | Tasques compartides | `GET/POST /api/projects/:id/tasks`, `PUT /api/projects/:id/tasks/order`, `GET/PUT/DELETE /api/tasks/:id`, `GET /api/tasks/:id/versions` |
 | Importació | `GET /api/projects/:id/import/template`, `POST …/import/preview`, `POST …/import` |
 | Tasques de grup | `GET /api/group-tasks/:id`, `POST …/status`, `POST …/responsible`, `POST …/collaborators`, `DELETE …/collaborators/:userId`, `POST …/comments` |
-| Estadístiques | `GET /api/projects/:id/stats`, `GET /api/groups/:id/stats` |
+| Estadístiques | `GET /api/groups/:id/stats` |
 | Supervisió | `GET /api/projects/:id/matrix`, `GET /api/projects/:id/ranking`, `GET /api/blocked-tasks`, `GET /api/projects/:id/students/:userId/contributions` |
 
 ## Estructura del repositori
