@@ -173,7 +173,7 @@ function shareCard(data, kindOf, { ringSegments, jump, nameOf }) {
     h('span', { class: `stat-key ${kind}`, 'aria-hidden': 'true' }),
     h('span', {}, `${name}: ${figures(value)}`));
 
-  return card('Equitat, repartiment de la feina',
+  return card('Repartiment de la feina',
     fair
       ? h('p', { class: 'share-total' },
           `${decimal.format(fair.credited)} ${fair.credited === 1 ? 'tasca finalitzada' : 'tasques finalitzades'} entre ${fair.size} persones `,

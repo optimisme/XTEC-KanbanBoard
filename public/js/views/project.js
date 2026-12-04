@@ -566,11 +566,12 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
               h('th', { class: 'group-head', scope: 'col' }, 'Grup'),
               h('th', { class: 'matrix-figure', scope: 'col', title: 'Tasques finalitzades del grup' },
                 h('div', { class: 'col-title' }, 'Progrés'),
-                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '\u00a0')),
+                // What stays in view when the titles have scrolled out: a sign, as the tasks keep their number.
+                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '%')),
               // Turned, like the tasks: its labels are turned too, so it is as narrow as they are.
               h('th', { class: 'matrix-turned', scope: 'col', title: 'Com es reparteix la feina dins del grup' },
-                h('div', { class: 'col-title' }, 'Equitat'),
-                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '\u00a0')),
+                h('div', { class: 'col-title' }, 'Repartiment'),
+                h('span', { class: 'col-num', 'aria-hidden': 'true' }, '~')),
               matrix.tasks.map((t) => h('th', { scope: 'col', title: t.title },
                 h('div', { class: 'col-title' }, t.title),
                 h('span', { class: 'col-num' }, String(t.position)))))),
