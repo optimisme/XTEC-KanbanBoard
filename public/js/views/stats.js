@@ -173,7 +173,7 @@ function shareCard(data, kindOf, { ringSegments, jump, nameOf }) {
     h('span', { class: `stat-key ${kind}`, 'aria-hidden': 'true' }),
     h('span', {}, `${name}: ${figures(value)}`));
 
-  return card('Repartiment de la feina',
+  return card('Equitat (repartiment de la feina)',
     fair
       ? h('p', { class: 'share-total' },
           `${decimal.format(fair.credited)} ${fair.credited === 1 ? 'tasca finalitzada' : 'tasques finalitzades'} entre ${fair.size} persones `,
@@ -206,7 +206,13 @@ function weeksCard(data, kindOf) {
   const nameOf = (id) => data.members.find((one) => one.id === id).name;
   const totalOf = (week) => Math.round((week.staff + week.members.reduce((sum, member) => sum + member.credit, 0)) * 100) / 100;
   const most = Math.max(1, ...data.weeks.map(totalOf));
+  const staffed = data.weeks.some((week) => week.staff > 0);
   return card('Tasques finalitzades per setmana',
+    // Whose each colour is, in the order they are stacked in a column.
+    legend([
+      ...data.members.map((member) => [kindOf.get(member.id), member.name]),
+      ...(staffed ? [['who-staff', 'Professorat']] : []),
+    ]),
     h('div', { class: 'week-chart' }, data.weeks.map((week) => {
       const parts = [
         ...week.members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member.id) })),

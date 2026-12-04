@@ -571,11 +571,12 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
                 h('span', { class: 'col-num' }, String(t.position)))))),
             h('tbody', {}, matrix.groups.map((group) => h('tr', {},
               h('th', { class: 'group-head', scope: 'row' },
+                // Three lines: the buttons at the right, the group and its people.
                 h('div', { class: 'group-cell' },
-                  h('strong', {}, groupLabel(group.group_number, group.name)),
                   h('span', { class: 'group-cell-actions' },
                     h('a', { class: 'btn tiny', href: `#/groups/${group.id}`, 'aria-label': `Taulell del ${groupLabel(group.group_number, group.name)}` }, 'Taulell'),
-                    h('a', { class: 'btn tiny', href: `#/projects/${project.id}/stats/group/${group.id}`, 'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}` }, 'Stats')),
+                    h('a', { class: 'btn tiny', href: `#/projects/${project.id}/stats/group/${group.id}`, 'aria-label': `Estadístiques del ${groupLabel(group.group_number, group.name)}` }, 'Estadístiques')),
+                  h('strong', {}, groupLabel(group.group_number, group.name)),
                   h('small', { class: 'group-cell-people' }, group.students.map((s) => s.name).join(', ')))),
               // How far the group is (of all its tasks, whatever the filter) and
               // how its finished work is shared out among its members.

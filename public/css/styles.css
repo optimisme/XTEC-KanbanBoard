@@ -485,12 +485,11 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .matrix td.matrix-figure { padding: 6px 5px; text-align: center; white-space: nowrap; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
 .matrix td.matrix-figure .share-state { padding: 1px 7px; }
 .matrix td.stat-heat { border-left: 0; }
-.group-cell-actions { display: flex; gap: 6px; flex: none; }
-/* A group in the first column of a grid: its name with, at the top right,
-   the small button that opens it, and below them its people across the whole
-   cell, so they only take a second line when they really do not fit. */
-.group-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
-.group-cell-people { grid-column: 1 / -1; font-weight: 400; }
+.group-cell-actions { display: flex; justify-content: flex-end; gap: 6px; }
+/* A group in the first column of the matrix, in three lines: the buttons that
+   open it at the right, its name, and its people. */
+.group-cell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.group-cell-people { font-weight: 400; }
 .btn.tiny { padding: 1px 8px; min-height: 22px; font-size: 0.75rem; border-radius: 6px; }
 .matrix .group-head strong { display: block; color: var(--text); font-size: 0.9rem; }
 .matrix .group-head small { font-size: 0.78rem; }
