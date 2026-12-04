@@ -226,7 +226,6 @@ function timeCard(data, kindOf) {
       steps: data.weeks.map((week) => ({ ...week, date: new Date(week.week) })),
       said: (date) => `Setmana del ${dayMonth.format(date)}`,
       label: (date) => dayMonth.format(date),
-      note: 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar, repartides entre qui hi ha intervingut.',
     },
     days: {
       title: 'Tasques finalitzades per dia',
@@ -236,7 +235,6 @@ function timeCard(data, kindOf) {
       // the date, which places the whole week.
       label: (date) => h('span', { class: `turned${date.getUTCDay() === 0 ? ' dated' : ''}` },
         date.getUTCDay() === 0 ? shortDate(date) : weekdayShort.format(date)),
-      note: '',
     },
   };
 
@@ -265,7 +263,16 @@ function timeCard(data, kindOf) {
 
   const titleEl = h('h2', {}, STEPS[timeStep].title);
   const chartEl = h('div', { class: `week-chart ${timeStep}` }, chart(timeStep));
-  const noteEl = h('p', { class: 'muted week-note', hidden: !STEPS[timeStep].note }, STEPS[timeStep].note);
+  // Whose each colour is, in the order they are stacked in a column; by day,
+  // also what the grey behind a column is. That one goes first: the legend is
+  // set to the right, so the names stay where they are when it comes and goes.
+  const legendEl = legend([
+    ['weekend', 'Cap de setmana'],
+    ...data.members.map((member) => [kindOf.get(member.id), member.name]),
+    ...(staffed ? [['who-staff', 'Professorat']] : []),
+  ]);
+  const weekendEl = legendEl.firstElementChild;
+  weekendEl.hidden = timeStep !== 'days';
   const buttons = Object.entries({ weeks: 'Setmanes', days: 'Dies' }).map(([kind, text]) => {
     const button = h('button', { class: 'btn tiny', type: 'button', 'aria-pressed': String(kind === timeStep) }, text);
     button.addEventListener('click', () => {
@@ -276,8 +283,7 @@ function timeCard(data, kindOf) {
       chartEl.classList.add('fading');
       setTimeout(() => {
         titleEl.textContent = STEPS[kind].title;
-        noteEl.textContent = STEPS[kind].note;
-        noteEl.hidden = !STEPS[kind].note;
+        weekendEl.hidden = kind !== 'days';
         chartEl.className = `week-chart ${kind} fading`;
         append(clear(chartEl), chart(kind));
         requestAnimationFrame(() => chartEl.classList.remove('fading'));
@@ -290,13 +296,9 @@ function timeCard(data, kindOf) {
     h('div', { class: 'stat-card-head' },
       titleEl,
       h('div', { class: 'step-switch', role: 'group', 'aria-label': 'Agrupa les tasques finalitzades' }, buttons)),
-    // Whose each colour is, in the order they are stacked in a column.
-    legend([
-      ...data.members.map((member) => [kindOf.get(member.id), member.name]),
-      ...(staffed ? [['who-staff', 'Professorat']] : []),
-    ]),
+    legendEl,
     chartEl,
-    noteEl);
+    h('p', { class: 'muted week-note' }, 'Compten les tasques que ara estan finalitzades, repartides entre qui hi ha intervingut.'));
 }
 
 // ---- A student --------------------------------------------------------------------
