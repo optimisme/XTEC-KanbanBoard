@@ -77,6 +77,12 @@ test('what was finished each week, and whose it is', async () => {
   const [week] = stats.weeks;
   assert.equal(new Date(week.week).getUTCDay(), 1);
   assert.deepEqual([week.members.map((m) => m.credit), week.staff], [[1.5, 0.5], 1]);
+  // The same by day: one day, today's.
+  assert.equal(stats.days.length, 1);
+  const [day] = stats.days;
+  assert.match(day.day, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(day.day >= week.week);
+  assert.deepEqual([day.members.map((m) => m.credit), day.staff], [[1.5, 0.5], 1]);
 });
 
 test('a student sees the group as it is, and only themself below', async () => {
@@ -85,6 +91,7 @@ test('a student sees the group as it is, and only themself below', async () => {
   assert.deepEqual(stats.members.map((m) => [m.name, m.is_me, m.credit, m.share_state]), [['Student 1', true, 1.5, 'balanced'], ['Student 2', false, 0.5, 'balanced']]);
   assert.deepEqual(stats.labels, staff.labels.map((one) => ({ ...one, members: one.members.map((m) => ({ ...m, is_me: m.name === 'Student 1' })) })));
   assert.deepEqual(stats.weeks, staff.weeks);
+  assert.deepEqual(stats.days, staff.days);
   assert.deepEqual(stats.students.map((one) => [one.id, one.is_me, one.credit]), [[s.users.s1.id, true, 1.5]]);
 });
 

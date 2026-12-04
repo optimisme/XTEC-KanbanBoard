@@ -266,7 +266,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
             ]
           : h('span', { class: 'muted' }, 'Sense tasques')),
         h('div', { class: 'card-actions' },
-          h('a', { class: 'btn small primary', href: `#/groups/${group.id}` }, 'Obre el tauler'),
+          h('a', { class: 'btn small primary', href: `#/groups/${group.id}` }, 'Taulell'),
           writable ? h('button', { class: 'btn small', type: 'button', onClick: () => openGroupForm(group) }, 'Edita el grup') : null,
           writable ? remove : null));
     });

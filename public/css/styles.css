@@ -816,6 +816,28 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .share-state { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--completed-bg); color: var(--completed); }
 .share-state.under, .share-state.over { background: var(--blocked-bg); color: var(--blocked); }
 
+/* The head of a card with something to choose at its right. */
+.stat-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.stat-card-head h2 { margin: 0; }
+.step-switch { display: flex; gap: 0; }
+.step-switch .btn { border-radius: 0; margin-left: -1px; }
+.step-switch .btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.step-switch .btn:last-child { border-radius: 0 6px 6px 0; }
+.step-switch .btn[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); position: relative; }
+/* The chart goes out and comes back when weeks and days are switched. */
+.week-chart { transition: opacity 0.16s ease; }
+.week-chart.fading { opacity: 0; }
+/* By day the columns are thin, and the weekend is a shade lighter. */
+.week-chart.days { gap: 3px; }
+.week-chart.days .week-col { flex: 1 0 12px; max-width: 30px; }
+.week-chart.days .week-total { font-size: 0.68rem; }
+/* Under each day, its name turned a quarter of a quarter: it hangs from the
+   middle of its column, down to the left. */
+.week-chart.days .week-col { flex: 1 0 16px; }
+.week-chart.days .week-label { position: relative; height: 46px; overflow: visible; }
+.week-label .turned { position: absolute; top: 2px; right: 50%; transform-origin: top right; transform: rotate(-45deg); white-space: nowrap; font-size: 0.68rem; }
+.week-label .turned.dated { color: var(--text); font-weight: 600; }
+.week-col.weekend .week-stack { background: #f6f7f9; }
 /* Tasks finished per week: a column per week, split by who finished them. */
 /* The weeks sit in the middle of the card ("safe": when there are too many
    to fit they start at the left, so none is cut off). */
@@ -828,7 +850,8 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-stack { height: 130px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; border-bottom: 2px solid var(--border-strong); }
 .week-part:first-child { border-radius: 3px 3px 0 0; }
 .week-part { display: flex; align-items: center; justify-content: center; flex: none; min-height: 4px; font-size: 0.72rem; font-weight: 600; overflow: hidden; }
-.week-label { margin-top: 4px; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+/* A column without a label keeps its line, so every column stands on the same base. */
+.week-label { margin-top: 4px; min-height: 1.3em; line-height: 1.3; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
 .week-note { margin: 10px 0 0; font-size: 0.85rem; }
 
 

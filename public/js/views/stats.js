@@ -7,7 +7,7 @@
 // carries its number, and every chart its legend and a text for screen readers.
 import { api } from '../api.js';
 import { followProjects } from '../realtime.js';
-import { append, groupLabel, h, tagChip } from '../ui.js';
+import { append, clear, groupLabel, h, tagChip } from '../ui.js';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 // Parts of a task, the way they are written here: "3,5".
@@ -197,36 +197,105 @@ function shareCard(data, kindOf, { ringSegments, jump, nameOf }) {
 // ---- Over time ----------------------------------------------------------------------
 
 const dayMonth = new Intl.DateTimeFormat('ca-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weekday = new Intl.DateTimeFormat('ca-ES', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weekdayShort = new Intl.DateTimeFormat('ca-ES', { weekday: 'short', timeZone: 'UTC' });
+// "29 nov": the day and the month, as short as they go.
+const shortDate = (date) => dayMonth.formatToParts(date)
+  .filter((part) => part.type === 'day' || part.type === 'month')
+  // The month comes as "de nov." or "d'abr.": only its name is wanted.
+  .map((part) => part.value.replace(/^de\s+|^d[’']/, '').replace('.', ''))
+  .join(' ');
 
-// Tasks finished each week, a column per week split by who finished them
-// (with the colours of the other charts). It tells steady work from a last
-// minute rush, which the totals cannot.
-function weeksCard(data, kindOf) {
+// Whether the card of the finished tasks shows weeks or days. It is kept
+// while the page is open, so a board that changes does not turn it back.
+let timeStep = 'weeks';
+
+// Tasks finished over time: a column per week or per day (a switch chooses),
+// split by who finished them, with the colours of the other charts. It tells
+// steady work from a last minute rush, which the totals cannot; by day, also
+// whether it all happened the evening before.
+function timeCard(data, kindOf) {
   if (data.weeks.length === 0) return null;
   const nameOf = (id) => data.members.find((one) => one.id === id).name;
-  const totalOf = (week) => Math.round((week.staff + week.members.reduce((sum, member) => sum + member.credit, 0)) * 100) / 100;
-  const most = Math.max(1, ...data.weeks.map(totalOf));
+  const totalOf = (step) => Math.round((step.staff + step.members.reduce((sum, member) => sum + member.credit, 0)) * 100) / 100;
   const staffed = data.weeks.some((week) => week.staff > 0);
-  return card('Tasques finalitzades per setmana',
+
+  const STEPS = {
+    weeks: {
+      title: 'Tasques finalitzades per setmana',
+      steps: data.weeks.map((week) => ({ ...week, date: new Date(week.week) })),
+      said: (date) => `Setmana del ${dayMonth.format(date)}`,
+      label: (date) => dayMonth.format(date),
+      note: 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar, repartides entre qui hi ha intervingut.',
+    },
+    days: {
+      title: 'Tasques finalitzades per dia',
+      steps: data.days.map((day) => ({ ...day, date: new Date(day.day) })),
+      said: (date) => weekday.format(date),
+      // Under each column, turned, the day of the week; the Sunday carries
+      // the date, which places the whole week.
+      label: (date) => h('span', { class: `turned${date.getUTCDay() === 0 ? ' dated' : ''}` },
+        date.getUTCDay() === 0 ? shortDate(date) : weekdayShort.format(date)),
+      note: '',
+    },
+  };
+
+  function chart(kind) {
+    const { steps, said, label } = STEPS[kind];
+    const most = Math.max(1, ...steps.map(totalOf));
+    // The numbers inside a column only when it is wide and tall enough for them.
+    const roomy = kind === 'weeks' || steps.length <= 10;
+    return steps.map((step) => {
+      const parts = [
+        ...step.members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member.id) })),
+        { value: step.staff, kind: 'who-staff', name: 'Professorat' },
+      ].filter((part) => part.value > 0);
+      const total = totalOf(step);
+      const text = `${said(step.date)}: ${total ? parts.map((part) => `${part.name} ${decimal.format(part.value)}`).join(', ') : 'cap tasca'}`;
+      const weekend = kind === 'days' && [0, 6].includes(step.date.getUTCDay());
+      return h('div', { class: `week-col${weekend ? ' weekend' : ''}`, role: 'img', 'aria-label': text, title: text },
+        h('div', { class: 'week-total' }, total ? decimal.format(total) : ''),
+        h('div', { class: 'week-stack' }, parts.map((part) =>
+          h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } },
+            roomy && most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
+        h('div', { class: 'week-label' }, label(step.date)));
+    });
+  }
+
+  const titleEl = h('h2', {}, STEPS[timeStep].title);
+  const chartEl = h('div', { class: `week-chart ${timeStep}` }, chart(timeStep));
+  const noteEl = h('p', { class: 'muted week-note', hidden: !STEPS[timeStep].note }, STEPS[timeStep].note);
+  const buttons = Object.entries({ weeks: 'Setmanes', days: 'Dies' }).map(([kind, text]) => {
+    const button = h('button', { class: 'btn tiny', type: 'button', 'aria-pressed': String(kind === timeStep) }, text);
+    button.addEventListener('click', () => {
+      if (kind === timeStep) return;
+      timeStep = kind;
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+      // The chart fades out, changes and comes back.
+      chartEl.classList.add('fading');
+      setTimeout(() => {
+        titleEl.textContent = STEPS[kind].title;
+        noteEl.textContent = STEPS[kind].note;
+        noteEl.hidden = !STEPS[kind].note;
+        chartEl.className = `week-chart ${kind} fading`;
+        append(clear(chartEl), chart(kind));
+        requestAnimationFrame(() => chartEl.classList.remove('fading'));
+      }, 160);
+    });
+    return button;
+  });
+
+  return h('section', { class: 'card stat-card' },
+    h('div', { class: 'stat-card-head' },
+      titleEl,
+      h('div', { class: 'step-switch', role: 'group', 'aria-label': 'Agrupa les tasques finalitzades' }, buttons)),
     // Whose each colour is, in the order they are stacked in a column.
     legend([
       ...data.members.map((member) => [kindOf.get(member.id), member.name]),
       ...(staffed ? [['who-staff', 'Professorat']] : []),
     ]),
-    h('div', { class: 'week-chart' }, data.weeks.map((week) => {
-      const parts = [
-        ...week.members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member.id) })),
-        { value: week.staff, kind: 'who-staff', name: 'Professorat' },
-      ].filter((part) => part.value > 0);
-      const total = totalOf(week);
-      const text = `Setmana del ${dayMonth.format(new Date(week.week))}: ${total ? parts.map((part) => `${part.name} ${decimal.format(part.value)}`).join(', ') : 'cap tasca'}`;
-      return h('div', { class: 'week-col', role: 'img', 'aria-label': text, title: text },
-        h('div', { class: 'week-total' }, total ? decimal.format(total) : ''),
-        h('div', { class: 'week-stack' }, parts.map((part) =>
-          h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } }, most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
-        h('div', { class: 'week-label' }, dayMonth.format(new Date(week.week))));
-    })),
-    h('p', { class: 'muted week-note' }, 'Cada columna és una setmana (el dia és el dilluns). Compten les tasques que ara estan finalitzades, a la setmana en què es van tancar, repartides entre qui hi ha intervingut.'));
+    chartEl,
+    noteEl);
 }
 
 // ---- A student --------------------------------------------------------------------
@@ -302,7 +371,7 @@ function groupSection(data) {
     ]),
     data.total === 0 ? h('div', { class: 'empty' }, 'Aquest projecte encara no té tasques.') : [
       shareCard(data, kindOf, { ringSegments: segments(data.members, data.staff_solved, open), jump: data.can_manage ? jump : null, nameOf }),
-      weeksCard(data, kindOf),
+      timeCard(data, kindOf),
       card('Finalitzat per etiqueta',
         h('p', { class: 'muted' }, 'Una tasca amb dues etiquetes compta a totes dues.'),
         data.labels.map((label) => {
@@ -378,6 +447,6 @@ export async function renderStatsDetail(view, [projectId, kind, id]) {
           h('a', { href: first.can_manage ? `#/projects/${projectId}` : `#/groups/${id}` }, first.project.name),
           first.can_manage ? ' / Estadístiques' : null),
         h('h1', {}, groupLabel(first.group.group_number, first.group.name))),
-      h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/groups/${id}` }, 'Obre el tauler'))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/groups/${id}` }, 'Taulell'))),
     await live(projectId, async () => groupPage(await data(), projectId)));
 }

@@ -10,26 +10,33 @@ import { equalShare, facts, round, STAFF, workOn } from './workShare.js';
 // that is theirs. A task with several tags counts once under each of them, so
 // the tags of a group add up to more than its tasks.
 
-// The Monday (UTC) of the week a moment belongs to, as "YYYY-MM-DD".
+// When something was finished, as the day and the week people lived it: the
+// days are those of the school's clock, not of UTC, so a task closed late in
+// the evening does not fall on the day after or before.
+const TIME_ZONE = 'Europe/Madrid';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_WEEKS = 16;
+const MAX_DAYS = 28; // Four weeks: what fits in the chart, and as long as a project lasts.
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+// "YYYY-MM-DD".
+const dayOf = (moment) => dayFormat.format(new Date(moment));
+// The Monday of its week, as "YYYY-MM-DD".
 function weekOf(moment) {
-  const date = new Date(moment);
-  const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return new Date(monday).toISOString().slice(0, 10);
+  const date = new Date(`${dayOf(moment)}T00:00:00Z`);
+  return new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
 }
 
-// Every week from the first one with a finished task to the current one (the
-// last MAX_WEEKS of them), also those in which nothing was finished.
-function timeline(weeks) {
-  if (weeks.size === 0) return [];
-  const first = [...weeks.keys()].sort()[0];
+// Every step (a day, a week) from the first one with a finished task to the
+// current one, also those in which nothing was finished: the last `most`.
+function timeline(buckets, keyOf, stepDays, most) {
+  if (buckets.size === 0) return [];
+  const first = [...buckets.keys()].sort()[0];
   const list = [];
-  for (let at = Date.parse(first); at <= Date.parse(weekOf(Date.now())); at += 7 * DAY_MS) {
-    const week = new Date(at).toISOString().slice(0, 10);
-    list.push({ week, parts: weeks.get(week) || new Map() });
+  for (let at = Date.parse(first); at <= Date.parse(keyOf(Date.now())); at += stepDays * DAY_MS) {
+    const key = new Date(at).toISOString().slice(0, 10);
+    list.push({ key, parts: buckets.get(key) || new Map() });
   }
-  return list.slice(-MAX_WEEKS);
+  return list.slice(-most);
 }
 
 const emptyStatus = () => ({ pending: 0, in_progress: 0, blocked: 0, completed: 0 });
@@ -46,6 +53,7 @@ function summarize(tasks, members, labels) {
   }]));
   const status = emptyStatus();
   const weeks = new Map();
+  const days = new Map();
   let staff = 0;
   let unassigned = 0;
 
@@ -62,11 +70,12 @@ function summarize(tasks, members, labels) {
     };
     count((id) => people.get(id));
     if (work.solver !== null && task.completed_at) {
-      const week = weekOf(task.completed_at);
-      if (!weeks.has(week)) weeks.set(week, new Map());
-      const parts = weeks.get(week);
-      if (work.solver === STAFF) parts.set(STAFF, (parts.get(STAFF) || 0) + 1);
-      else for (const id of work.people) parts.set(id, (parts.get(id) || 0) + work.part);
+      for (const [buckets, key] of [[weeks, weekOf(task.completed_at)], [days, dayOf(task.completed_at)]]) {
+        if (!buckets.has(key)) buckets.set(key, new Map());
+        const parts = buckets.get(key);
+        if (work.solver === STAFF) parts.set(STAFF, (parts.get(STAFF) || 0) + 1);
+        else for (const id of work.people) parts.set(id, (parts.get(id) || 0) + work.part);
+      }
     }
     for (const tagId of task.tags) {
       const label = byLabel.get(tagId);
@@ -80,7 +89,9 @@ function summarize(tasks, members, labels) {
   }
   const fair = equalShare(new Map([...people].map(([id, own]) => [id, own.credit])));
   // A group of one has nothing to share out.
-  return { total: tasks.length, status, staff, unassigned, people, byLabel, fair: fair.size < 2 ? null : fair, weeks: timeline(weeks) };
+  return { total: tasks.length, status, staff, unassigned, people, byLabel, fair: fair.size < 2 ? null : fair,
+    weeks: timeline(weeks, weekOf, 7, MAX_WEEKS), days: timeline(days, dayOf, 1, MAX_DAYS),
+  };
 }
 
 const publicProject = (project) => ({
@@ -138,6 +149,11 @@ export async function group(user, groupId) {
     credit: round(creditOf(member.id)),
   }));
 
+  const whose = (parts) => ({
+    staff: parts.get(STAFF) || 0,
+    members: present((id) => parts.get(id) || 0).map(({ id, credit }) => ({ id, credit })),
+  });
+
   return {
     project: publicProject(access.project),
     group: publicGroup(access.group),
@@ -166,12 +182,9 @@ export async function group(user, groupId) {
         members: present((id) => own.people.get(id).credit),
       };
     }),
-    // What was finished each week, and whose it is.
-    weeks: summary.weeks.map(({ week, parts }) => ({
-      week,
-      staff: parts.get(STAFF) || 0,
-      members: present((id) => parts.get(id) || 0).map(({ id, credit }) => ({ id, credit })),
-    })),
+    // What was finished each week and each day, and whose it is.
+    weeks: summary.weeks.map(({ key, parts }) => ({ week: key, ...whose(parts) })),
+    days: summary.days.map(({ key, parts }) => ({ day: key, ...whose(parts) })),
     students: members.filter((member) => access.canManage || member.id === user.id).map((member) => {
       const own = summary.people.get(member.id);
       return {
