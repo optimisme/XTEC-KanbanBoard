@@ -488,7 +488,11 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .matrix td.matrix-turned { padding: 4px 2px; text-align: center; }
 .matrix td.matrix-turned > span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 0.78rem; }
 .matrix td.matrix-turned .share-state { padding: 7px 1px; }
-.matrix td.stat-heat { border-left: 0; }
+/* The progress of a group: a ring that fills up, the size of a task's cell. */
+.progress-ring { display: block; width: 36px; height: 36px; margin: 0 auto; }
+.progress-ring-track { fill: none; stroke: #e3e7ec; stroke-width: 4; }
+.progress-ring-done { fill: none; stroke: var(--completed); stroke-width: 4; stroke-linecap: round; }
+.progress-ring-text { font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--text); font-variant-numeric: tabular-nums; }
 .group-cell-actions { display: flex; justify-content: flex-end; gap: 6px; }
 /* A group in the first column of the matrix, in three lines: the buttons that
    open it at the right, its name, and its people. */
@@ -823,13 +827,6 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-label { margin-top: 4px; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
 .week-note { margin: 10px 0 0; font-size: 0.85rem; }
 
-/* A percentage as a shade of one hue: darker the more is finished. */
-.stat-heat { font-weight: 600; border-left: 2px solid var(--surface); }
-.heat-0 { background: #f3f6fb; color: #46505c; }
-.heat-1 { background: #dbe8fb; color: #173a8c; }
-.heat-2 { background: #b5d0f7; color: #12306f; }
-.heat-3 { background: #7fabef; color: #0b2459; }
-.heat-4 { background: #1d4ed8; color: #ffffff; }
 
 @media (max-width: 640px) {
   .stat-row { grid-template-columns: minmax(0, 1fr) 64px; }

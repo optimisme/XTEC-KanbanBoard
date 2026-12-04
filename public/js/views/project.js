@@ -16,6 +16,31 @@ import { openTaskModal } from './taskModal.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// A percentage as a small ring that fills up, with the number inside (the
+// sign is in the header of its column).
+function progressRing(percent) {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const RADIUS = 14;
+  const LENGTH = 2 * Math.PI * RADIUS;
+  const node = (name, attrs) => {
+    const el = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, String(value));
+    return el;
+  };
+  const svg = node('svg', { viewBox: '0 0 36 36', class: 'progress-ring', role: 'img', 'aria-label': `${percent}%` });
+  svg.append(node('circle', { cx: 18, cy: 18, r: RADIUS, class: 'progress-ring-track' }));
+  if (percent > 0) {
+    svg.append(node('circle', {
+      cx: 18, cy: 18, r: RADIUS, class: 'progress-ring-done', transform: 'rotate(-90 18 18)',
+      'stroke-dasharray': `${(percent / 100) * LENGTH} ${LENGTH}`,
+    }));
+  }
+  const text = node('text', { x: 18, y: 18, class: 'progress-ring-text' });
+  text.textContent = String(percent);
+  svg.append(text);
+  return svg;
+}
+
 // How the finished work of a group is shared out among its members, in a word.
 function balanceLabel(state) {
   if (!state) return h('span', { class: 'muted', title: "Grup d'una sola persona" }, '–');
@@ -586,7 +611,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
                   h('small', { class: 'group-cell-people' }, group.students.map((s) => s.name).join(', ')))),
               // How far the group is (of all its tasks, whatever the filter) and
               // how its finished work is shared out among its members.
-              h('td', { class: `matrix-figure stat-heat heat-${Math.min(4, Math.floor(group.percent / 20))}`, title: `${group.completed} de ${group.total} tasques finalitzades` }, `${group.percent}%`),
+              h('td', { class: 'matrix-figure', title: `${group.completed} de ${group.total} tasques finalitzades` }, progressRing(group.percent)),
               h('td', { class: 'matrix-turned' }, balanceLabel(group.balance)),
               matrix.tasks.map((t) => {
                 const cell = group.cells[t.id];
