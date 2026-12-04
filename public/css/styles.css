@@ -491,7 +491,7 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 /* The progress of a group: a ring that fills up, the size of a task's cell. */
 .progress-ring { display: block; width: 36px; height: 36px; margin: 0 auto; }
 .progress-ring-track { fill: none; stroke: #e3e7ec; stroke-width: 4; }
-.progress-ring-done { fill: none; stroke: var(--completed); stroke-width: 4; stroke-linecap: round; }
+.progress-ring-done { fill: none; stroke: #1d4ed8; stroke-width: 4; stroke-linecap: round; }
 .progress-ring-text { font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--text); font-variant-numeric: tabular-nums; }
 .group-cell-actions { display: flex; justify-content: flex-end; gap: 6px; }
 /* A group in the first column of the matrix, in three lines: the buttons that
