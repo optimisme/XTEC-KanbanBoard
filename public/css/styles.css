@@ -832,10 +832,11 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-chart.days .week-col { flex: 1 0 12px; max-width: 30px; }
 .week-chart.days .week-total { font-size: 0.68rem; }
 .week-chart.days .week-part { font-size: 0.64rem; letter-spacing: -0.02em; }
-/* Under each day, its name turned a quarter of a quarter: it hangs from the
-   middle of its column, down to the left. */
+/* Under each column, its day or its week turned a quarter of a quarter: it
+   hangs from the middle of its column, down to the left. The same room by
+   week as by day, so the card is as tall one way as the other. */
 .week-chart.days .week-col { flex: 1 0 16px; }
-.week-chart.days .week-label { position: relative; height: 46px; overflow: visible; }
+.week-chart .week-label { position: relative; height: 46px; overflow: visible; }
 .week-label .turned { position: absolute; top: 2px; right: 50%; transform-origin: top right; transform: rotate(-45deg); white-space: nowrap; font-size: 0.68rem; }
 .week-label .turned.dated { color: var(--text); font-weight: 600; }
 .week-col.weekend .week-stack { background: #f6f7f9; }
@@ -855,10 +856,6 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-part { display: flex; align-items: center; justify-content: center; flex: none; min-height: 4px; font-size: 0.72rem; font-weight: 600; overflow: hidden; }
 /* A column without a label keeps its line, so every column stands on the same base. */
 .week-label { margin-top: 4px; min-height: 1.3em; line-height: 1.3; text-align: center; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
-.week-chart.weeks .week-label { height: 1.3em; }
-/* By week the columns are taller by what the turned names of the days take,
-   so the card is as tall one way as the other and nothing below it jumps. */
-.week-chart.weeks .week-stack { height: calc(130px + 46px - 1.3 * 0.72rem); }
 .stat-card > .week-note { margin: 24px 0 0; font-size: 0.85rem; }
 
 

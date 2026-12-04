@@ -225,7 +225,8 @@ function timeCard(data, kindOf) {
       title: 'Tasques finalitzades per setmana',
       steps: data.weeks.map((week) => ({ ...week, date: new Date(week.week) })),
       said: (date) => `Setmana del ${dayMonth.format(date)}`,
-      label: (date) => dayMonth.format(date),
+      // Turned like the days, so both charts read the same way.
+      label: (date) => h('span', { class: 'turned' }, shortDate(date)),
     },
     days: {
       title: 'Tasques finalitzades per dia',
