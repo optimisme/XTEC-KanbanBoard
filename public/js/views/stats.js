@@ -243,8 +243,6 @@ function timeCard(data, kindOf) {
   function chart(kind) {
     const { steps, said, label } = STEPS[kind];
     const most = Math.max(1, ...steps.map(totalOf));
-    // The numbers inside a column only when it is wide and tall enough for them.
-    const roomy = kind === 'weeks' || steps.length <= 10;
     return steps.map((step) => {
       const parts = [
         ...step.members.map((member) => ({ value: member.credit, kind: kindOf.get(member.id), name: nameOf(member.id) })),
@@ -257,7 +255,10 @@ function timeCard(data, kindOf) {
         h('div', { class: 'week-total' }, total ? decimal.format(total) : ''),
         h('div', { class: 'week-stack' }, parts.map((part) =>
           h('span', { class: `week-part ${part.kind}`, style: { height: `${(part.value / most) * 100}%` } },
-            roomy && most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
+            // Each part says how much it is, by day too: a task shared by two
+            // people shows as two halves, and without the numbers that reads
+            // as two people for one task. Only a part too short has none.
+            most <= 8 && part.value / most >= 0.12 ? decimal.format(part.value) : ''))),
         h('div', { class: 'week-label' }, label(step.date)));
     });
   }

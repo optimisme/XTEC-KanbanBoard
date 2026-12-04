@@ -831,6 +831,7 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .week-chart.days { gap: 3px; }
 .week-chart.days .week-col { flex: 1 0 12px; max-width: 30px; }
 .week-chart.days .week-total { font-size: 0.68rem; }
+.week-chart.days .week-part { font-size: 0.64rem; letter-spacing: -0.02em; }
 /* Under each day, its name turned a quarter of a quarter: it hangs from the
    middle of its column, down to the left. */
 .week-chart.days .week-col { flex: 1 0 16px; }
