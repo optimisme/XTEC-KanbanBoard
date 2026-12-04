@@ -426,7 +426,7 @@ test('tasks: tag and markdown rules', async () => {
   assert.doesNotMatch(html, /<script|javascript:|onerror/);
 });
 
-test('22 & 23. markdown import: atomic, and only for projects without tasks', async () => {
+test('22 & 23. markdown import: atomic, in order, in every group', async () => {
   const markdown = `# Project Tasks
 
 ## Create GitHub Repository
@@ -460,12 +460,6 @@ Create the relational database schema.
 
 - Complete entity-relationship diagram.
 `;
-
-  // Not available once the project has tasks (backend enforced).
-  const blocked = await s.admin.post(`/api/projects/${s.project.id}/import`, { markdown });
-  assert.equal(blocked.status, 409);
-  assert.equal(blocked.body.error.code, 'import_not_available');
-  assert.equal((await s.admin.post(`/api/projects/${s.project.id}/import/preview`, { markdown })).status, 409);
 
   const empty = (
     await s.admin.post('/api/projects', {
@@ -518,8 +512,6 @@ Create the relational database schema.
     assert.ok(board.tasks.every((t) => t.status === 'pending' && t.responsible === null));
   }
 
-  // A second import is refused.
-  assert.equal((await s.admin.post(`/api/projects/${empty.id}/import`, { markdown })).status, 409);
   // The template is downloadable.
   const template = await s.admin.get(`/api/projects/${empty.id}/import/template`);
   assert.equal(template.status, 200);
@@ -534,6 +526,38 @@ Create the relational database schema.
   assert.deepEqual(templatePreview.tasks.map((t) => t.tags.map((tag) => tag.name)), [['Programació'], ['Bases de dades', 'Programació'], []]);
   assert.ok(templatePreview.tasks[0].tags[0].is_new);
   assert.ok(templatePreview.tasks.every((t) => t.description.length > 0));
+});
+
+test('more tasks can be imported later: they go at the end and touch nothing done', async () => {
+  const project = (await s.admin.post('/api/projects', { name: 'Import again', academic_year: '2026-2027' })).body;
+  const first = (await s.admin.post(`/api/projects/${project.id}/tasks`, { title: 'Already there', description: 'x', tags: ['Old'] })).body;
+  const withGroup = (await s.admin.post(`/api/projects/${project.id}/groups`, { student_ids: [s.users.s1.id] })).body;
+  const groupId = withGroup.groups[0].id;
+  const started = await groupTaskOf(student1, groupId, first.id);
+  assert.equal((await student1.post(`/api/group-tasks/${started.id}/status`, { status: 'in_progress' })).status, 200);
+
+  const markdown = '## Already there\n\n**Tags:** Old\n\nAgain.\n\n---\n\n## Brand new\n\n**Tags:** Fresh\n\nNew work.\n';
+  const preview = (await s.admin.post(`/api/projects/${project.id}/import/preview`, { markdown })).body;
+  assert.equal(preview.valid, true);
+  assert.equal(preview.existing_tasks, 1);
+  // Numbered after the task the project already has.
+  assert.deepEqual(preview.tasks.map((task) => [task.order, task.title]), [[2, 'Already there'], [3, 'Brand new']]);
+  // A title the project already has is pointed out, and still imported.
+  assert.match(preview.warnings.join(' '), /Tasca 2 .*ja té una tasca amb aquest títol/);
+  assert.deepEqual(preview.new_tags, ['Fresh']);
+
+  const imported = await s.admin.post(`/api/projects/${project.id}/import`, { markdown });
+  assert.equal(imported.status, 201);
+  assert.deepEqual(imported.body.map((task) => task.title), ['Already there', 'Already there', 'Brand new']);
+
+  // The group gets the new ones pending and unassigned; what it had started stays.
+  const board = (await student1.get(`/api/groups/${groupId}/board`)).body;
+  assert.deepEqual(board.tasks.map((task) => [task.position, task.status, task.responsible && task.responsible.id]), [
+    [1, 'in_progress', s.users.s1.id], [2, 'pending', null], [3, 'pending', null],
+  ]);
+  // An archived project takes no import.
+  await s.admin.post(`/api/projects/${project.id}/archive`);
+  assert.equal((await s.admin.post(`/api/projects/${project.id}/import`, { markdown })).status, 409);
 });
 
 test('25. project duplication excludes groups, memberships, progress and history', async () => {

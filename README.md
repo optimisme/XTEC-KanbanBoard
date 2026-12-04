@@ -156,7 +156,7 @@ menys d'una tasca), ningú amb menys de mitja tasca es considera equilibrat, i
 no es valora fins que hi ha, de mitjana, una tasca finalitzada per persona.
 L'alumnat veu el repartiment del seu grup tal com és, amb tots els membres.
 
-![Estadístiques d'un grup: el repartiment de la feina amb l'ideal i el marge, les tasques finalitzades per setmana i per etiqueta, i a sota cada persona](assets/12-estadistiques.png)
+![Estadístiques d'un grup: el repartiment de la feina amb l'ideal i el marge, i les tasques finalitzades per setmana i per etiqueta](assets/12-estadistiques.png)
 
 ### Tasques bloquejades
 
@@ -269,9 +269,11 @@ permisos.
 
 ### Importació de tasques en Markdown
 
-Mentre un projecte **encara no té cap tasca**, se'n pot importar la llista
-inicial des d'un document Markdown. La pestanya *Tasques* ofereix la importació
-i una plantilla; [examples/tasks-example.md](examples/tasks-example.md) en
+Les tasques d'un projecte es poden importar des d'un document Markdown, tant la
+llista inicial com més tasques més endavant: les noves s'afegeixen al final,
+en l'ordre del document, i apareixen com a pendents a tots els grups sense
+tocar res del que ja han fet. La pestanya *Tasques* ofereix la importació i una
+plantilla; [examples/tasks-example.md](examples/tasks-example.md) en
 mostra el format:
 
 ```markdown
@@ -300,7 +302,8 @@ Una tasca sense etiquetes.
 - La línia `**Tags:**` és opcional (també s'accepta `**Etiquetes:**`). Les
   etiquetes que el projecte encara no té es creen en importar.
 - La resta del text sota el títol és la descripció de la tasca.
-- Abans d'importar es mostra una previsualització amb errors i avisos.
+- Abans d'importar es mostra una previsualització amb errors i avisos. Un títol
+  que el projecte ja té s'avisa, però s'importa igualment.
 - La importació és atòmica: si hi ha algun error, no es crea res.
 
 ### Duplicar un projecte

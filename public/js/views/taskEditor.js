@@ -90,7 +90,8 @@ export async function openDefinition(taskId, { writable, onChanged }) {
   const dialog = modal({ title: task.title, body, footer, wide: true, fit: true });
 }
 
-// Initial Markdown import: paste or load a file, preview, then import.
+// Markdown import: paste or load a file, preview, then import. It can be
+// done again later: the new tasks go after those the project already has.
 export function openImport({ project, onDone }) {
   const text = h('textarea', { class: 'code', rows: '14', required: true, placeholder: '## Crear el repositori\n\n**Tags:** Programació, Bases de dades\n\nDescripció de la tasca, en Markdown.\n\n---\n\n## Presentar el projecte\n\nUna tasca sense etiquetes.' });
   const file = h('input', { type: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', 'aria-label': 'Fitxer Markdown' });
@@ -101,6 +102,8 @@ export function openImport({ project, onDone }) {
   // Any edit invalidates the last preview, and so does loading a file.
   // An answer to a preview asked for before the change is not shown either.
   let edition = 0;
+  // How many tasks the last preview had: what the import is going to add.
+  let previewed = 0;
   const invalidate = () => {
     edition += 1;
     importButton.disabled = true;
@@ -125,7 +128,11 @@ export function openImport({ project, onDone }) {
     const preview = await api.post(`/api/projects/${project.id}/import/preview`, { markdown: text.value });
     if (asked !== edition) return;
     importButton.disabled = !preview.valid;
-    append(clear(previewBox), 
+    previewed = preview.tasks.length;
+    append(clear(previewBox),
+      preview.existing_tasks > 0 && preview.tasks.length
+        ? h('div', { class: 'notice' }, `S'afegiran al final, després de ${preview.existing_tasks === 1 ? 'la tasca' : `les ${preview.existing_tasks} tasques`} que ja té el projecte, i apareixeran com a pendents a tots els grups.`)
+        : null,
       messages('Errors (cal corregir-los abans d\'importar)', preview.errors, 'error'),
       messages('Avisos', preview.warnings, 'warn'),
       preview.tasks.length
@@ -144,15 +151,15 @@ export function openImport({ project, onDone }) {
   }));
 
   importButton.addEventListener('click', () => run(importButton, async () => {
-    const tasks = await api.post(`/api/projects/${project.id}/import`, { markdown: text.value });
+    await api.post(`/api/projects/${project.id}/import`, { markdown: text.value });
     dialog.close();
-    toast(`S'han importat ${tasks.length} tasques a tots els grups.`);
+    toast(previewed === 1 ? "S'ha importat 1 tasca a tots els grups." : `S'han importat ${previewed} tasques a tots els grups.`);
     onDone();
   }));
 
   const body = h('div', { class: 'tab-scroll' },
     h('div', { class: 'notice' },
-      'La importació només és possible mentre el projecte no té cap tasca. Cada títol de nivell 2 (##) és una tasca i l\'ordre del document serà l\'ordre global. ',
+      'Cada títol de nivell 2 (##) és una tasca. Les tasques s\'afegeixen al final de la llista, en l\'ordre del document, i se\'n poden importar més en qualsevol moment. ',
       h('a', { href: `/api/projects/${project.id}/import/template`, download: 'plantilla-tasques.md' }, 'Baixa la plantilla d\'exemple')),
     h('div', { class: 'field' }, h('label', {}, 'Carrega un fitxer Markdown'), file),
     field('…o enganxa aquí el contingut', text),

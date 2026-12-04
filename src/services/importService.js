@@ -2,7 +2,7 @@ import { db } from '../db/pool.js';
 import * as projectRepo from '../repositories/projectRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as taskRepo from '../repositories/taskRepository.js';
-import { conflict, HttpError, notFound } from '../utils/errors.js';
+import { HttpError, notFound } from '../utils/errors.js';
 import * as v from '../validators/index.js';
 import { assertWritable, managerAccess } from './accessService.js';
 import { resolveNames } from './tagService.js';
@@ -57,12 +57,15 @@ function parseTasksMarkdown(markdown) {
 }
 
 // Validates parsed tasks and builds the preview. Tags are optional; names the
-// project does not have yet will be created by the import.
-function buildPreview(parsed, projectTags) {
+// project does not have yet will be created by the import. `existing` are the
+// tasks the project already has: the new ones go after them, and one with a
+// title the project already has is pointed out, not refused.
+function buildPreview(parsed, projectTags, existing = []) {
   const byName = new Map(projectTags.map((tag) => [tag.name.toLowerCase(), tag]));
   const errors = [];
   const warnings = [];
   const seenTitles = new Set();
+  const knownTitles = new Set(existing.map((task) => task.title.toLowerCase()));
   const newTags = new Map();
 
   if (parsed.length === 0) {
@@ -70,7 +73,7 @@ function buildPreview(parsed, projectTags) {
   }
 
   const tasks = parsed.map((task, index) => {
-    const position = index + 1;
+    const position = existing.length + index + 1;
     const label = `Tasca ${position}${task.title ? ` («${task.title}»)` : ''}`;
 
     if (!task.title) errors.push(`${label}: el títol és buit.`);
@@ -83,6 +86,7 @@ function buildPreview(parsed, projectTags) {
     if (task.description.length > 100000) errors.push(`${label}: la descripció és massa llarga.`);
     if (!task.description) warnings.push(`${label}: no té descripció.`);
     if (seenTitles.has(task.title.toLowerCase())) warnings.push(`${label}: el títol està repetit.`);
+    else if (task.title && knownTitles.has(task.title.toLowerCase())) warnings.push(`${label}: el projecte ja té una tasca amb aquest títol.`);
     seenTitles.add(task.title.toLowerCase());
 
     return {
@@ -96,21 +100,19 @@ function buildPreview(parsed, projectTags) {
     };
   });
 
-  return { tasks, errors, warnings, new_tags: [...newTags.values()], valid: errors.length === 0 };
+  return { tasks, errors, warnings, new_tags: [...newTags.values()], existing_tasks: existing.length, valid: errors.length === 0 };
 }
 
 function readMarkdown(body) {
   return v.text(body.markdown, 'markdown', { max: MAX_MARKDOWN_LENGTH });
 }
 
-// The import is only possible while the project has no task definitions.
+// A project that can take an import: it exists and is not archived. It may
+// already have tasks: the imported ones are added after them.
 async function loadImportableProject(executor, projectId, { lock }) {
   const project = lock ? await projectRepo.lock(executor, projectId) : await projectRepo.findById(executor, projectId);
   if (!project) throw notFound("No s'ha trobat el projecte.");
   assertWritable(project);
-  if ((await taskRepo.countActive(executor, projectId)) > 0) {
-    throw conflict('La importació només és possible quan el projecte encara no té cap tasca.', 'import_not_available');
-  }
   return project;
 }
 
@@ -118,30 +120,36 @@ export async function preview(user, projectId, body) {
   await managerAccess(db, user, projectId);
   const markdown = readMarkdown(body);
   await loadImportableProject(db, projectId, { lock: false });
-  return buildPreview(parseTasksMarkdown(markdown), await tagRepo.listForProject(db, projectId));
+  const [tags, existing] = await Promise.all([tagRepo.listForProject(db, projectId), taskRepo.listByProject(db, projectId)]);
+  return buildPreview(parseTasksMarkdown(markdown), tags, existing);
 }
 
-// Atomic: either every task (with its tags and group instances) is created, or none.
+// Atomic: either every task (with its tags and group instances) is created, or
+// none. The tasks go at the end of the project's order, in that of the
+// document, and every group gets them pending and unassigned; nothing the
+// groups have done changes.
 export async function importTasks(user, projectId, body) {
   await managerAccess(db, user, projectId);
   const markdown = readMarkdown(body);
 
   await db.tx(async (t) => {
     await loadImportableProject(t, projectId, { lock: true });
-    const result = buildPreview(parseTasksMarkdown(markdown), await tagRepo.listForProject(t, projectId));
+    const existing = await taskRepo.listByProject(t, projectId);
+    const result = buildPreview(parseTasksMarkdown(markdown), await tagRepo.listForProject(t, projectId), existing);
     if (!result.valid) {
       throw new HttpError(422, 'import_invalid', "El document conté errors i no s'ha importat cap tasca.", {
         errors: result.errors,
         warnings: result.warnings,
       });
     }
-    for (const task of result.tasks) {
+    const first = await taskRepo.nextSortOrder(t, projectId);
+    for (const [index, task] of result.tasks.entries()) {
       await insertTask(t, {
         projectId,
         userId: user.id,
         data: { title: task.title, description: task.description },
         tags: await resolveNames(t, projectId, task.tags.map((tag) => tag.name)),
-        sortOrder: task.order,
+        sortOrder: first + index,
       });
     }
   });

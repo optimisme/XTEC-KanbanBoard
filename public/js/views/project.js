@@ -502,8 +502,8 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         writable
           ? h('button', { class: 'btn primary', type: 'button', onClick: () => openOnce(() => openTaskEditor({ projectId: project.id, onSaved: refresh })) }, 'Nova tasca')
           : null,
-        // The import is offered only while the project has no tasks at all.
-        writable && tasks.length === 0
+        // Also once the project has tasks: the imported ones go after them.
+        writable
           ? h('button', { class: 'btn', type: 'button', onClick: () => openImport({ project, onDone: refresh }) }, 'Importa des de Markdown')
           : null
       );
