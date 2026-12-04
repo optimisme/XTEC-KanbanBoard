@@ -479,6 +479,10 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
   text-align: left; white-space: normal; font-weight: 400;
 }
 .matrix thead .group-head { z-index: 3; background: var(--strip); }
+/* Every other row is a shade darker, to follow a group across its tasks. The
+   cell of the group has a background of its own (it stays in place), so it
+   takes the shade too. */
+.matrix tbody tr:nth-child(even) > * { background: #f5f7fa; }
 /* The figures of a group, between its name and its tasks: wider than a task
    and written across, not turned. */
 .matrix thead th.matrix-figure { min-width: 0; max-width: none; padding: 6px 5px; text-align: center; font-size: 0.78rem; color: var(--strip-text); }
