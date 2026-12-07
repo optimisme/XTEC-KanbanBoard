@@ -175,7 +175,9 @@ server-sanitized Markdown is inserted as HTML.
 
 ## Deployment
 
-`proxmox/` holds the scripts for the institute's Proxmox container
-(kanban.ieti.site). The deploy script packages committed files only, never
-touches the server's `.env`, dumps the database before running
-migrations and rolls the code back if the health check fails.
+The repository ships no deployment scripts: how the code reaches a server
+depends on each installation's infrastructure. The application only expects
+what the README lists under production deployment: the environment in
+`.env`, `npm run migrate` before the new code starts, and a reverse proxy
+with HTTPS in front. `/health` answers once the server and the database are
+reachable, which makes it a suitable check after a release.

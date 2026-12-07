@@ -9,8 +9,10 @@ dist/
 
 .DS_Store
 
-# Deployment: local server connection settings, backups and build packages
-proxmox/config.env
+# Deployment: each installation keeps its own scripts, settings, backups and
+# build packages out of the repository
+proxmox/
+AGENTS.local.md
 backups/
 server-package.zip
 kanban.env

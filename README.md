@@ -544,48 +544,9 @@ Requisits generals:
 3. `npm ci --omit=dev`, `npm run migrate` i `npm start` sota un gestor de processos.
 4. Fer còpies de seguretat de la base de dades amb regularitat.
 
-### Contenidor Proxmox
-
-La carpeta [proxmox/](proxmox) conté els scripts de desplegament en un
-contenidor Proxmox.
-
-1. Copia `proxmox/config.env.example` a `proxmox/config.env` i posa-hi el
-   port SSH i l'usuari del contenidor. Git ignora aquest fitxer.
-2. Crea la configuració del servidor a partir de `.env.example` en un fitxer
-   local `kanban.env` (no el pugis al repositori) i envia'l:
-
-   ```bash
-   cd proxmox && ./proxmoxSendFile.sh ../kanban.env
-   ```
-
-3. Prepara el servidor una sola vegada. Instal·la el que falti (MySQL, Node.js,
-   pm2) i crea la base de dades:
-
-   ```bash
-   cd proxmox && ./proxmoxInstall.sh
-   ```
-
-4. Desplega la branca `main`, ja pujada al repositori:
-
-   ```bash
-   cd proxmox && ./proxmoxDeploy.sh
-   ```
-
-   L'script empaqueta només els fitxers del repositori, conserva el `.env` del
-   servidor, fa una còpia de la base de dades abans de migrar, aplica les
-   migracions, reinicia l'aplicació amb pm2, comprova `/health` i torna al
-   codi anterior si la versió nova no arrenca.
-   `DEPLOY_DRY_RUN=1 ./proxmoxDeploy.sh` només construeix i verifica el paquet.
-
-| Script | Què fa |
-|---|---|
-| `proxmoxInstall.sh` | Prepara el servidor (un sol cop; demana la contrasenya de sudo) |
-| `proxmoxDeploy.sh` | Desplega `main` amb còpia, migracions i comprovació de salut |
-| `proxmoxBackup.sh` | Baixa una còpia de la base de dades i del `.env` a `backups/` |
-| `proxmoxConnect.sh` | Obre una sessió SSH |
-| `proxmoxSendFile.sh` | Copia un fitxer al servidor |
-| `proxmoxSetupRedirect80.sh` / `proxmoxSetupRedirectUndo.sh` | Redirigeix el port 80 al port de l'aplicació |
-| `proxmoxTunelStart.sh` / `Status` / `Stop` | Túnel SSH cap al MySQL del servidor (port local 3308) |
+Els passos concrets (com s'envia el codi al servidor, quin gestor de processos
+s'hi fa servir, com es fan les còpies) depenen de la infraestructura de cada
+centre, i aquest repositori no en porta cap script.
 
 ## Seguretat
 
@@ -659,7 +620,6 @@ amb `GET /api/session`).
 ├── assets/             captures de pantalla d'aquest document
 ├── docs/architecture.md
 ├── examples/tasks-example.md
-├── proxmox/            scripts de desplegament
 ├── docker-compose.yml  MySQL local
 └── .env.example
 ```
