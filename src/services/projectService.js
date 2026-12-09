@@ -13,7 +13,7 @@ import { assertInstitutionalEmail } from './userService.js';
 function parseProject(body) {
   return {
     name: v.text(body.name, 'nom', { max: 200 }),
-    description: v.text(body.description, 'descripció', { max: 10000, required: false }),
+    description: v.text(body.description, 'descripció', { max: 100000, required: false }),
     academicYear: v.academicYear(body.academic_year),
     // Switches, each absent (keep as it is) or a boolean: whether students
     // see the badges page, whether they see the statistics page, and whether

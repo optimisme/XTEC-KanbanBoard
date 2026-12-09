@@ -1,4 +1,7 @@
-const COLUMNS = 'p.id, p.name, p.description, p.academic_year, p.status, p.hidden, p.ranking_visible, p.stats_visible, p.created_at, p.updated_at';
+// The lists of projects do not carry the description: it can be long, and no
+// list shows it. It is read with the project itself.
+const LIST_COLUMNS = 'p.id, p.name, p.academic_year, p.status, p.hidden, p.ranking_visible, p.stats_visible, p.created_at, p.updated_at';
+const COLUMNS = `${LIST_COLUMNS}, p.description`;
 
 export async function findById(db, id) {
   const rows = await db.query(`SELECT ${COLUMNS} FROM projects p WHERE p.id = ?`, [id]);
@@ -13,12 +16,12 @@ export async function lock(db, id) {
 }
 
 export function listAll(db) {
-  return db.query(`SELECT ${COLUMNS} FROM projects p ORDER BY p.status ASC, p.academic_year DESC, p.name ASC`);
+  return db.query(`SELECT ${LIST_COLUMNS} FROM projects p ORDER BY p.status ASC, p.academic_year DESC, p.name ASC`);
 }
 
 export function listForTeacher(db, userId) {
   return db.query(
-    `SELECT ${COLUMNS} FROM projects p
+    `SELECT ${LIST_COLUMNS} FROM projects p
        JOIN project_teachers pt ON pt.project_id = p.id AND pt.user_id = ?
       ORDER BY p.status ASC, p.academic_year DESC, p.name ASC`,
     [userId]
@@ -27,7 +30,7 @@ export function listForTeacher(db, userId) {
 
 export function listForStudent(db, userId) {
   return db.query(
-    `SELECT ${COLUMNS}, g.id AS my_group_id, g.group_number AS my_group_number, g.name AS my_group_name
+    `SELECT ${LIST_COLUMNS}, g.id AS my_group_id, g.group_number AS my_group_number, g.name AS my_group_name
        FROM projects p
        JOIN group_students gs ON gs.project_id = p.id AND gs.user_id = ?
        JOIN project_groups g ON g.id = gs.group_id

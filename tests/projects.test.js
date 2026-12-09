@@ -877,3 +877,21 @@ test('administrators see every project and can delete archived ones permanently'
   assert.equal((await student2.get('/api/projects')).body.some((p) => p.id === project.id), false);
   assert.equal((await del(s.admin)).status, 404);
 });
+
+test('a project description holds as much text as a task description, and lists do not carry it', async () => {
+  const before = (await teacher.get(`/api/projects/${s.project.id}`)).body;
+  const body = { name: before.name, academic_year: before.academic_year };
+  // Two bytes a character and one emoji: more bytes than a TEXT column holds.
+  const long = `🚀${'é'.repeat(99999)}`.slice(0, 100000);
+  assert.equal(long.length, 100000);
+
+  assert.equal((await teacher.put(`/api/projects/${s.project.id}`, { ...body, description: `${long}x` })).status, 400);
+  assert.equal((await teacher.put(`/api/projects/${s.project.id}`, { ...body, description: long })).status, 200);
+  assert.equal((await teacher.get(`/api/projects/${s.project.id}`)).body.description, long);
+
+  const listed = (await teacher.get('/api/projects')).body.find((p) => p.id === s.project.id);
+  assert.equal(listed.name, before.name);
+  assert.equal('description' in listed, false);
+
+  assert.equal((await teacher.put(`/api/projects/${s.project.id}`, { ...body, description: before.description || '' })).status, 200);
+});
