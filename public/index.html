@@ -4,7 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kanban educatiu</title>
+    <!-- Browsers that do not take an SVG icon (Safari among them) use the
+         PNG or /favicon.ico; without those they keep whatever icon they had
+         last, such as the one of the sign-in provider. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/css/styles.css" />
     <!-- Every module is asked for at once, not one level of imports at a time. -->
     <link rel="modulepreload" href="/js/api.js" />
