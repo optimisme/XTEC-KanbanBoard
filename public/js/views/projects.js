@@ -87,18 +87,19 @@ function projectCard(project, user) {
     'a',
     { class: 'card link-card', href },
     h('div', { class: 'card-title' }, h('h2', { title: project.name }, project.name)),
+    // The state labels have their own line, so the whole width of the card is
+    // for the name. The course line closes the card, at the bottom.
+    project.hidden || project.status === 'archived'
+      ? h('div', { class: 'chips card-state' },
+          project.hidden ? h('span', { class: 'tag hidden-tag' }, 'Ocult als estudiants') : null,
+          project.status === 'archived' ? h('span', { class: 'tag' }, 'Arxivat') : null)
+      : null,
     h('div', { class: 'meta' },
       h('span', {}, `Curs ${project.academic_year}`),
       user.role === 'student'
         ? h('span', {}, groupLabel(project.my_group_number, project.my_group_name))
         : h('span', {}, `${project.group_count} ${project.group_count === 1 ? 'grup' : 'grups'}`),
-      h('span', {}, `${project.task_count} ${project.task_count === 1 ? 'tasca' : 'tasques'}`)),
-    // The state labels go below, so the whole width of the card is for the name.
-    project.hidden || project.status === 'archived'
-      ? h('div', { class: 'chips card-state' },
-          project.hidden ? h('span', { class: 'tag hidden-tag' }, 'Ocult als estudiants') : null,
-          project.status === 'archived' ? h('span', { class: 'tag' }, 'Arxivat') : null)
-      : null
+      h('span', {}, `${project.task_count} ${project.task_count === 1 ? 'tasca' : 'tasques'}`))
   );
 }
 
