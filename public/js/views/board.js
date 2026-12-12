@@ -594,7 +594,7 @@ export async function renderBoard(view, [groupId, openTaskId], { user, rerender 
         h('div', { class: 'counts' },
           h('span', { title: 'Comentaris' }, icon('comment'), String(task.comment_count), h('span', { class: 'sr-only' }, ' comentaris')))),
       task.status === 'completed' && task.completed_at
-        ? h('div', { class: 'muted', style: { 'font-size': '0.8rem', 'margin-top': '6px' } },
+        ? h('div', { class: 'muted', style: { 'font-size': 'var(--fs-sm)', 'margin-top': '6px' } },
             `Finalitzada el ${formatDateTime(task.completed_at)}`,
             task.completed_by && (!task.responsible || task.completed_by.id !== task.responsible.id)
               ? ` per ${task.completed_by.name}`
