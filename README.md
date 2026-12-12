@@ -276,6 +276,11 @@ tocar res del que ja han fet. La pestanya *Tasques* ofereix la importació i una
 plantilla; [examples/tasks-example.md](examples/tasks-example.md) en
 mostra el format:
 
+El professorat també pot baixar totes les tasques del projecte en aquest
+mateix format (*Baixa les tasques en Markdown*), per tornar-les a importar en
+un altre projecte, i la llista de grups amb el nom i el correu de cada alumne
+(*Baixa els grups en Markdown*, a la pestanya *Grups*).
+
 ```markdown
 ## Crear el repositori de GitHub
 
@@ -591,9 +596,9 @@ amb `GET /api/session`).
 | Usuaris | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `POST /api/users/:id/approve`, `POST /api/users/:id/reject`, `DELETE /api/users/:id/password`, `DELETE /api/users/:id`, `POST /api/students/lookup`, `POST /api/teachers/lookup`, `PATCH /api/profile`, `PUT /api/profile/password` |
 | Etiquetes | `GET/POST /api/projects/:id/tags`, `PUT/DELETE /api/tags/:id` |
 | Projectes | `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`, `POST …/archive`, `POST …/unarchive`, `POST …/duplicate`, `PUT …/teachers`, `POST …/teachers`, `DELETE …/teachers/:userId` |
-| Grups | `POST /api/projects/:id/groups`, `PUT /api/groups/:id/students`, `DELETE /api/groups/:id`, `PUT /api/groups/:id/github`, `PUT /api/groups/:id/web`, `GET /api/groups/:id/board` |
+| Grups | `GET /api/projects/:id/groups/export`, `POST /api/projects/:id/groups`, `PUT /api/groups/:id/students`, `DELETE /api/groups/:id`, `PUT /api/groups/:id/github`, `PUT /api/groups/:id/web`, `GET /api/groups/:id/board` |
 | Tasques compartides | `GET/POST /api/projects/:id/tasks`, `PUT /api/projects/:id/tasks/order`, `GET/PUT/DELETE /api/tasks/:id`, `GET /api/tasks/:id/versions` |
-| Importació | `GET /api/projects/:id/import/template`, `POST …/import/preview`, `POST …/import` |
+| Importació | `GET /api/projects/:id/tasks/export`, `GET /api/projects/:id/import/template`, `POST …/import/preview`, `POST …/import` |
 | Tasques de grup | `GET /api/group-tasks/:id`, `POST …/status`, `POST …/responsible`, `POST …/collaborators`, `DELETE …/collaborators/:userId`, `POST …/comments` |
 | Estadístiques | `GET /api/groups/:id/stats` |
 | Supervisió | `GET /api/projects/:id/matrix`, `GET /api/projects/:id/ranking`, `GET /api/blocked-tasks`, `GET /api/projects/:id/students/:userId/contributions` |

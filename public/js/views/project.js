@@ -272,9 +272,14 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     });
 
     append(content, 
-      writable
-        ? h('div', { class: 'toolbar end' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openGroupForm(null) }, 'Nou grup'))
-        : null,
+      // The list to keep can also be taken from an archived project.
+      h('div', { class: 'toolbar end' },
+        cards.length
+          ? h('a', { class: 'btn', href: `/api/projects/${project.id}/groups/export`, download: '' }, 'Baixa els grups en Markdown')
+          : null,
+        writable
+          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openGroupForm(null) }, 'Nou grup')
+          : null),
       cards.length ? h('div', { class: 'group-list' }, cards) : h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.')
     );
   }
@@ -505,6 +510,10 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         // Also once the project has tasks: the imported ones go after them.
         writable
           ? h('button', { class: 'btn', type: 'button', onClick: () => openImport({ project, onDone: refresh }) }, 'Importa des de Markdown')
+          : null,
+        // The same format the import reads: what is downloaded can be imported again.
+        tasks.length
+          ? h('a', { class: 'btn', href: `/api/projects/${project.id}/tasks/export`, download: '' }, 'Baixa les tasques en Markdown')
           : null
       );
 

@@ -512,6 +512,45 @@ Create the relational database schema.
     assert.ok(board.tasks.every((t) => t.status === 'pending' && t.responsible === null));
   }
 
+  // The tasks download in the format the import reads: importing the file
+  // into another project gives the same titles, tags and descriptions.
+  await s.admin.post(`/api/projects/${empty.id}/tasks`, {
+    title: 'Tricky text',
+    description: 'Intro\n\n## Looks like a task\n\n### Description\n\n**Tags:** not, tags\n\n```\nopen fence',
+    tags: [],
+  });
+  await s.admin.post(`/api/projects/${empty.id}/tasks`, { title: 'No description', description: '', tags: ['Programming'] });
+  assert.equal((await teacher.get(`/api/projects/${empty.id}/tasks/export`)).status, 403);
+  assert.equal((await student1.get(`/api/projects/${empty.id}/tasks/export`)).status, 403);
+  const exported = await s.admin.get(`/api/projects/${empty.id}/tasks/export`);
+  assert.equal(exported.status, 200);
+  assert.match(exported.headers['content-disposition'], /attachment; filename="tasques-import-target\.md"/);
+  const copy = (await s.admin.post('/api/projects', { name: 'Export check', academic_year: '2026-2027' })).body;
+  const reimported = await s.admin.post(`/api/projects/${copy.id}/import`, { markdown: exported.text });
+  assert.equal(reimported.status, 201);
+  const originals = (await s.admin.get(`/api/projects/${empty.id}/tasks`)).body;
+  assert.equal(reimported.body.length, 4);
+  assert.deepEqual(reimported.body.map((t) => t.title), originals.map((t) => t.title));
+  assert.deepEqual(reimported.body.map((t) => t.tags.map((tag) => tag.name)), originals.map((t) => t.tags.map((tag) => tag.name)));
+  assert.deepEqual(reimported.body.slice(0, 2).map((t) => t.description), originals.slice(0, 2).map((t) => t.description));
+  assert.equal(reimported.body[3].description, '');
+  // Lines the import would read as structure come back as text.
+  assert.match(reimported.body[2].description, /^Intro\n\n ## Looks like a task\n\n### Description ###\n\n\*\*Tags:\*\* not, tags\n\n```\nopen fence\n```$/);
+  // A second round changes nothing more.
+  const again = (await s.admin.get(`/api/projects/${copy.id}/tasks/export`)).text;
+  assert.equal(again.replace('Export check', 'Import target'), exported.text);
+
+  // The groups download as a list: a section per group, a line per student.
+  assert.equal((await teacher.get(`/api/projects/${empty.id}/groups/export`)).status, 403);
+  assert.equal((await student1.get(`/api/projects/${empty.id}/groups/export`)).status, 403);
+  const groupsFile = await s.admin.get(`/api/projects/${empty.id}/groups/export`);
+  assert.equal(groupsFile.status, 200);
+  assert.match(groupsFile.headers['content-disposition'], /filename="grups-import-target\.md"/);
+  assert.match(groupsFile.text, /^# Grups del projecte: Import target\n\n2 grups, 2 alumnes\.\n\n## Grup 0\n\n- /);
+  assert.ok(groupsFile.text.includes('- Student 1 — <s1@xtec.cat>'));
+  assert.ok(groupsFile.text.indexOf(s.users.s1.email) < groupsFile.text.indexOf('## Grup 1'));
+  assert.ok(groupsFile.text.indexOf(s.users.s2.email) > groupsFile.text.indexOf('## Grup 1'));
+
   // The template is downloadable.
   const template = await s.admin.get(`/api/projects/${empty.id}/import/template`);
   assert.equal(template.status, 200);

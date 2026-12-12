@@ -5,11 +5,20 @@ import * as statsService from '../services/statsService.js';
 import * as supervisionService from '../services/supervisionService.js';
 import * as tagService from '../services/tagService.js';
 import * as taskService from '../services/taskService.js';
+import { fileSlug } from '../utils/download.js';
 import * as v from '../validators/index.js';
 
 const projectId = (req) => v.id(req.params.projectId, 'projecte');
 const groupId = (req) => v.id(req.params.groupId, 'grup');
 const taskId = (req) => v.id(req.params.taskId, 'tasca');
+
+// A Markdown document sent as a file to keep.
+function sendMarkdown(res, filename, markdown) {
+  res.set('Content-Type', 'text/markdown; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="${filename}"`);
+  res.set('Cache-Control', 'no-store');
+  res.send(markdown);
+}
 
 // ---- Projects -----------------------------------------------------------------
 
@@ -87,6 +96,11 @@ export async function createGroup(req, res) {
   res.status(201).json(await groupService.create(req.user, projectId(req), req.body));
 }
 
+export async function exportGroups(req, res) {
+  const { name, markdown } = await groupService.exportMarkdown(req.user, projectId(req));
+  sendMarkdown(res, `grups-${fileSlug(name)}.md`, markdown);
+}
+
 export async function setGroupStudents(req, res) {
   res.json(await groupService.setStudents(req.user, groupId(req), req.body));
 }
@@ -141,6 +155,11 @@ export async function importTemplate(req, res) {
   res.set('Content-Type', 'text/markdown; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="plantilla-tasques.md"');
   res.send(markdown);
+}
+
+export async function exportTasks(req, res) {
+  const { name, markdown } = await importService.exportTasks(req.user, projectId(req));
+  sendMarkdown(res, `tasques-${fileSlug(name)}.md`, markdown);
 }
 
 export async function importPreview(req, res) {

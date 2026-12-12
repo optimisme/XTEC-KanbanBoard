@@ -136,6 +136,28 @@ export async function setStudents(user, groupId, body) {
   return projectService.get(user, projectId);
 }
 
+// The groups of the project and their people, as a Markdown document: one
+// section per group, in the order of their numbers, one line per student.
+export async function exportMarkdown(user, projectId) {
+  const { project } = await managerAccess(db, user, projectId);
+  const [groups, members] = await Promise.all([
+    groupRepo.listByProject(db, projectId),
+    groupRepo.membersByProject(db, projectId),
+  ]);
+  const students = groups.reduce((sum, group) => sum + (members.get(group.id) || []).length, 0);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  const sections = groups.map((group) => {
+    const people = members.get(group.id) || [];
+    const title = group.name ? `Grup ${group.group_number}: ${group.name}` : `Grup ${group.group_number}`;
+    const lines = people.length ? people.map((s) => `- ${s.name} — <${s.email}>`).join('\n') : '_Sense alumnat_';
+    return `## ${title}\n\n${lines}`;
+  });
+
+  const head = `# Grups del projecte: ${project.name}\n\n${plural(groups.length, 'grup', 'grups')}, ${plural(students, 'alumne', 'alumnes')}.`;
+  return { name: project.name, markdown: `${[head, ...sections].join('\n\n')}\n` };
+}
+
 // Only groups without any recorded activity can be deleted; anything else
 // would destroy history.
 export async function remove(user, groupId) {

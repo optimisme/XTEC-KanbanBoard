@@ -63,6 +63,7 @@ router.post('/projects/:projectId/teachers', projects.addTeacher);
 router.delete('/projects/:projectId/teachers/:userId', projects.removeTeacher);
 
 // Groups
+router.get('/projects/:projectId/groups/export', projects.exportGroups);
 router.post('/projects/:projectId/groups', projects.createGroup);
 router.put('/groups/:groupId/students', projects.setGroupStudents);
 router.delete('/groups/:groupId', projects.deleteGroup);
@@ -71,6 +72,7 @@ router.put('/groups/:groupId/web', notice('links'), projects.setWebUrl);
 router.get('/groups/:groupId/board', groupTasks.board);
 
 // Shared task definitions
+router.get('/projects/:projectId/tasks/export', projects.exportTasks);
 router.get('/projects/:projectId/tasks', projects.listTasks);
 router.post('/projects/:projectId/tasks', projects.createTask);
 router.put('/projects/:projectId/tasks/order', projects.reorderTasks);

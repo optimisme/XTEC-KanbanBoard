@@ -156,6 +156,58 @@ export async function importTasks(user, projectId, body) {
   return listTasks(user, projectId);
 }
 
+// One description, written so that importing it gives the same text back. The
+// import reads a few lines as structure; here each of them gets a spelling
+// that Markdown shows the same way and the import takes as plain text.
+function exportDescription(description, hasTags) {
+  const lines = String(description || '').replace(/\r\n?/g, '\n').trim().split('\n');
+  let inFence = false;
+  let tagsLike = false;
+  const out = lines.map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      return line;
+    }
+    if (inFence) return line;
+    // A level-two heading would start a new task: one space in front.
+    if (/^##\s+/.test(line)) return ` ${line}`;
+    // The "### Description" marker is dropped: with a closing "###" it stays.
+    if (DESCRIPTION_HEADING.test(line.trim())) return `${line.trim()} ###`;
+    if (TAGS_LINE.test(line.trim())) tagsLike = true;
+    return line;
+  });
+  // A fence left open would swallow the tasks that follow.
+  if (inFence) out.push('```');
+  let text = out.join('\n');
+  // The last "---" of a task is taken as the separator: it gets a real one.
+  if (/(^|\n)\s*---\s*$/.test(text)) text += '\n\n---';
+  // Only the first tags line counts. A task without tags whose text has such
+  // a line gets an empty one first.
+  return { text, emptyTagsLine: !hasTags && tagsLike };
+}
+
+// Every task of the project, in its order, in the format the import reads.
+export async function exportTasks(user, projectId) {
+  const { project } = await managerAccess(db, user, projectId);
+  const tasks = await taskRepo.listByProject(db, projectId);
+  const tags = await tagRepo.mapForTasks(db, tasks.map((task) => task.id));
+
+  const blocks = tasks.map((task) => {
+    const names = (tags.get(task.id) || []).map((tag) => tag.name);
+    const { text, emptyTagsLine } = exportDescription(task.description, names.length > 0);
+    const parts = [`## ${task.title}`];
+    if (names.length > 0) parts.push(`**Tags:** ${names.join(', ')}`);
+    else if (emptyTagsLine) parts.push('**Tags:**');
+    if (text) parts.push(text);
+    return parts.join('\n\n');
+  });
+
+  const head = `# Tasques del projecte: ${project.name}
+
+Cada títol de nivell 2 és una tasca. La línia **Tags:** és opcional: etiquetes separades per comes.`;
+  return { name: project.name, markdown: `${[head, ...blocks].join('\n\n---\n\n')}\n` };
+}
+
 // A ready-to-edit example: one line of instructions (text before the first
 // task is never imported) and tasks with one tag, two tags and no tags, using
 // the project's own tag names where it has some.
