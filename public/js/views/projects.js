@@ -86,7 +86,7 @@ function projectCard(project, user) {
   return h(
     'a',
     { class: 'card link-card', href },
-    h('div', { class: 'card-title' }, h('h2', {}, project.name)),
+    h('div', { class: 'card-title' }, h('h2', { title: project.name }, project.name)),
     h('div', { class: 'meta' },
       h('span', {}, `Curs ${project.academic_year}`),
       user.role === 'student'

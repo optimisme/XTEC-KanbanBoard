@@ -236,6 +236,13 @@ button.chip.suggestion:hover { opacity: 1; }
 .card > h2 { margin-bottom: 12px; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
 .grid .card-state { margin-top: 12px; }
+/* The name always takes two lines (line-height 1.25): a longer one ends in an
+   ellipsis and a shorter one leaves the second line empty, so the course line
+   and the labels sit at the same height on every card. */
+.grid .card-title h2 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em;
+}
 .grid .card + .card { margin-top: 0; }
 .card.link-card { display: block; color: inherit; text-decoration: none; transition: box-shadow 0.15s, border-color 0.15s; }
 .card.link-card:hover { box-shadow: var(--shadow); border-color: var(--border-strong); }
