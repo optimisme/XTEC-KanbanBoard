@@ -284,6 +284,9 @@ th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--bo
 th { font-size: var(--fs-sm); font-weight: 600; color: var(--strip-text); background: var(--strip); border-bottom-color: var(--border-strong); white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 td.actions { white-space: nowrap; text-align: right; }
+/* A select in a cell is as wide as its longest option. At width: 100% the
+   column would shrink around it until the chosen value could not be read. */
+td select { width: auto; max-width: none; }
 td.actions .btn + .btn { margin-left: 6px; }
 .num { font-variant-numeric: tabular-nums; }
 
