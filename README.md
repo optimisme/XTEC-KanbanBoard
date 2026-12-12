@@ -276,11 +276,6 @@ tocar res del que ja han fet. La pestanya *Tasques* ofereix la importació i una
 plantilla; [examples/tasks-example.md](examples/tasks-example.md) en
 mostra el format:
 
-El professorat també pot baixar totes les tasques del projecte en aquest
-mateix format (*Baixa les tasques en Markdown*), per tornar-les a importar en
-un altre projecte, i la llista de grups amb el nom i el correu de cada alumne
-(*Baixa els grups en Markdown*, a la pestanya *Grups*).
-
 ```markdown
 ## Crear el repositori de GitHub
 
@@ -310,6 +305,11 @@ Una tasca sense etiquetes.
 - Abans d'importar es mostra una previsualització amb errors i avisos. Un títol
   que el projecte ja té s'avisa, però s'importa igualment.
 - La importació és atòmica: si hi ha algun error, no es crea res.
+
+El professorat també pot baixar totes les tasques del projecte en aquest
+mateix format (*Baixa les tasques en Markdown*), per tornar-les a importar en
+un altre projecte, i la llista de grups amb el nom i el correu de cada alumne
+(*Baixa els grups en Markdown*, a la pestanya *Grups*).
 
 ### Duplicar un projecte
 
