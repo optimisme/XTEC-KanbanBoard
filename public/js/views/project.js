@@ -272,14 +272,18 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     });
 
     append(content, 
-      // The list to keep can also be taken from an archived project.
-      h('div', { class: 'toolbar end' },
-        cards.length
-          ? h('a', { class: 'btn', href: `/api/projects/${project.id}/groups/export`, download: '' }, 'Baixa els grups en Markdown')
-          : null,
-        writable
-          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openGroupForm(null) }, 'Nou grup')
-          : null),
+      // The download at the left (it can also be taken from an archived
+      // project) and the new group at the right end of the row.
+      cards.length || writable
+        ? h('div', { class: 'toolbar' },
+            cards.length
+              ? h('a', { class: 'btn', href: `/api/projects/${project.id}/groups/export`, download: '' }, 'Baixa els grups en Markdown')
+              : null,
+            h('span', { class: 'grow' }),
+            writable
+              ? h('button', { class: 'btn primary', type: 'button', onClick: () => openGroupForm(null) }, 'Nou grup')
+              : null)
+        : null,
       cards.length ? h('div', { class: 'group-list' }, cards) : h('div', { class: 'empty' }, 'Aquest projecte encara no té grups.')
     );
   }
@@ -500,13 +504,8 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
     });
 
     function draw() {
-      append(clear(toolbar), 
-        // The hint stays on the left; the actions sit at the right end of the row.
-        h('span', { class: 'muted grow' },
-          "L'ordre de la llista és l'ordre global de les tasques per a tots els grups. Arrossega el cercle o fes servir les fletxes per canviar-lo."),
-        writable
-          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openOnce(() => openTaskEditor({ projectId: project.id, onSaved: refresh })) }, 'Nova tasca')
-          : null,
+      // Markdown in and out at the left; the new task at the right end of the row.
+      append(clear(toolbar),
         // Also once the project has tasks: the imported ones go after them.
         writable
           ? h('button', { class: 'btn', type: 'button', onClick: () => openImport({ project, onDone: refresh }) }, 'Importa des de Markdown')
@@ -514,8 +513,13 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         // The same format the import reads: what is downloaded can be imported again.
         tasks.length
           ? h('a', { class: 'btn', href: `/api/projects/${project.id}/tasks/export`, download: '' }, 'Baixa les tasques en Markdown')
+          : null,
+        h('span', { class: 'grow' }),
+        writable
+          ? h('button', { class: 'btn primary', type: 'button', onClick: () => openOnce(() => openTaskEditor({ projectId: project.id, onSaved: refresh })) }, 'Nova tasca')
           : null
       );
+      toolbar.hidden = !writable && tasks.length === 0;
 
       append(clear(listEl), tasks.map((task, index) => {
         const up = h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': `Puja «${task.title}»`, disabled: index === 0 }, icon('up'));
@@ -555,7 +559,11 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       if (tasks.length === 0) append(listEl, h('li', { class: 'empty' }, 'Aquest projecte encara no té tasques.'));
     }
 
-    append(content, toolbar, listEl);
+    append(content,
+      // On its own line, above the row of buttons.
+      h('p', { class: 'muted' },
+        "L'ordre de la llista és l'ordre global de les tasques per a tots els grups. Arrossega el cercle o fes servir les fletxes per canviar-lo."),
+      toolbar, listEl);
     draw();
   }
 
