@@ -1,7 +1,7 @@
 // Administrator screen: user management (with pending approvals).
 import { api } from '../api.js';
 import {
-  append, clear, confirmDialog, field, formatDate, h, modal, promptDialog, ROLE_LABELS, run, toast,
+  append, clear, confirmDialog, field, formatDate, h, modal, ROLE_LABELS, run, toast,
   USER_STATUS_LABELS,
 } from '../ui.js';
 
@@ -10,6 +10,8 @@ const roleSelect = (value, label) => {
   select.value = value;
   return select;
 };
+
+const lastLogin = (u) => (u.last_login_at ? formatDate(u.last_login_at) : 'Encara no ha entrat');
 
 export async function renderUsers(view, params, { user: me }) {
   const pendingEl = h('div', {});
@@ -85,83 +87,132 @@ export async function renderUsers(view, params, { user: me }) {
 
     append(clear(tableEl), rows.length === 0
       ? h('div', { class: 'empty' }, 'No hi ha usuaris que coincideixin amb el filtre.')
-      : h('div', { class: 'table-wrap' }, h('table', {},
+      : h('div', { class: 'table-wrap' }, h('table', { class: 'users-table' },
           headers('Nom', 'Correu', 'Rol', 'Estat', 'Darrer accés', actionsHeader()),
           h('tbody', {}, rows.map((u) => {
             const self = u.id === me.id;
-            const role = roleSelect(u.role, `Rol de ${u.name}`);
-            role.disabled = self;
-            role.addEventListener('change', async () => {
-              if (role.value === 'admin') {
-                const ok = await confirmDialog({
-                  title: "Dona permisos d'administració",
-                  message: `${u.name} podrà gestionar tots els usuaris i tots els projectes.`,
-                  confirmLabel: 'Fes-lo administrador/a',
-                  danger: true,
-                });
-                if (!ok) { role.value = u.role; return; }
-              }
-              const saved = await run(role, async () => { await api.patch(`/api/users/${u.id}`, { role: role.value }); return true; });
-              // A rejected role does not stay on screen: the list is read again either way.
-              if (!saved) role.value = u.role;
-              await run(null, load);
-            });
-            const next = u.status === 'active' ? 'disabled' : 'active';
-            const toggle = h('button', { class: `btn small ${u.status === 'active' ? 'danger' : ''}`, type: 'button', disabled: self },
-              u.status === 'active' ? 'Desactiva' : 'Activa');
-            toggle.addEventListener('click', () => act(toggle, () => api.patch(`/api/users/${u.id}`, { status: next })));
-            const rename = h('button', { class: 'btn small', type: 'button' }, 'Canvia el nom');
-            rename.addEventListener('click', async () => {
-              const name = await promptDialog({ title: 'Canvia el nom', label: `Nom de ${u.email}`, value: u.name });
-              if (name === null || name === u.name) return;
-              let saved = false;
-              await act(rename, async () => {
-                await api.patch(`/api/users/${u.id}`, { name });
-                saved = true;
-                toast('Nom actualitzat.');
-              });
-              // The administrator's own name is also shown in the top bar.
-              if (saved && self) window.location.reload();
-            });
-            // Only for accounts that have set a password.
-            const clearPassword = u.has_password ? h('button', { class: 'btn small', type: 'button' }, 'Treu la contrasenya') : null;
-            if (clearPassword) {
-              clearPassword.addEventListener('click', async () => {
-                const ok = await confirmDialog({
-                  title: 'Treu la contrasenya',
-                  message: `${u.name} deixarà de poder entrar amb correu i contrasenya i se li tancaran les sessions obertes. Podrà continuar entrant amb el compte institucional i definir-ne una de nova.`,
-                  confirmLabel: 'Treu la contrasenya',
-                  danger: true,
-                });
-                if (!ok) return;
-                await act(clearPassword, async () => {
-                  await api.del(`/api/users/${u.id}/password`);
-                  toast('Contrasenya treta.');
-                });
-              });
-            }
-            const remove = h('button', { class: 'btn small danger', type: 'button', disabled: self }, 'Elimina');
-            remove.addEventListener('click', async () => {
-              const ok = await confirmDialog({
-                title: `Elimina ${u.name}`,
-                message: `S'eliminarà el compte ${u.email} i se'l traurà dels grups i projectes on és. Aquesta acció no es pot desfer. Els comptes amb activitat registrada no es poden eliminar: s'han de desactivar.`,
-                confirmLabel: 'Elimina el compte',
-                danger: true,
-              });
-              if (!ok) return;
-              await act(remove, async () => {
-                await api.del(`/api/users/${u.id}`);
-                toast(`S'ha eliminat el compte de ${u.name}.`);
-              });
-            });
+            const edit = h('button', { class: 'btn small', type: 'button', 'aria-label': `Edita ${u.name}` }, 'Edita');
+            edit.addEventListener('click', () => openEditUser(u));
             return h('tr', {},
-              h('td', {}, u.name, self ? h('span', { class: 'tag', style: { 'margin-left': '8px' } }, 'Tu') : null),
+              h('td', {}, u.name, self ? h('span', { class: 'tag', style: { 'margin-left': '8px' } }, 'Tu') : null,
+                // On a phone there is no room for the state column: a state
+                // other than active is shown under the name instead.
+                u.status === 'active' ? null : h('span', { class: 'tag status-off phone-only' }, USER_STATUS_LABELS[u.status])),
               h('td', { class: 'muted' }, u.email),
-              h('td', {}, role),
-              h('td', {}, h('span', { class: 'tag' }, USER_STATUS_LABELS[u.status])),
-              h('td', { class: 'muted' }, u.last_login_at ? formatDate(u.last_login_at) : 'Encara no ha entrat'),
-              h('td', { class: 'actions' }, rename, clearPassword, toggle, remove));
+              h('td', {}, h('span', { class: 'tag' }, ROLE_LABELS[u.role])),
+              h('td', {}, h('span', { class: `tag ${u.status === 'active' ? '' : 'status-off'}` }, USER_STATUS_LABELS[u.status])),
+              h('td', { class: 'muted' }, lastLogin(u)),
+              h('td', { class: 'actions' }, edit));
           })))));
+  }
+
+  // Everything that can be changed in an account, in one dialog: the row of
+  // the table only shows it. The name and the role are saved together with
+  // "Desa"; the actions below act at once, each after a confirmation.
+  function openEditUser(u) {
+    const self = u.id === me.id;
+    const name = h('input', { type: 'text', maxlength: '200', required: true, autocomplete: 'off' });
+    name.value = u.name;
+    const role = roleSelect(u.role, 'Rol');
+    role.disabled = self;
+    const save = h('button', { class: 'btn primary', type: 'submit' }, 'Desa');
+    const cancel = h('button', { class: 'btn', type: 'button' }, 'Cancel·la');
+
+    const form = h('form', {
+      onSubmit: async (event) => {
+        event.preventDefault();
+        const changes = {};
+        if (name.value.trim() !== u.name) changes.name = name.value.trim();
+        if (role.value !== u.role) changes.role = role.value;
+        if (Object.keys(changes).length === 0) { dialog.close(); return; }
+        if (changes.role === 'admin') {
+          const ok = await confirmDialog({
+            title: "Dona permisos d'administració",
+            message: `${u.name} podrà gestionar tots els usuaris i tots els projectes.`,
+            confirmLabel: 'Fes-lo administrador/a',
+            danger: true,
+          });
+          if (!ok) return;
+        }
+        await run(save, async () => {
+          await api.patch(`/api/users/${u.id}`, changes);
+          dialog.close();
+          toast('Canvis desats.');
+          // The administrator's own name is also shown in the top bar.
+          if (self && changes.name) { window.location.reload(); return; }
+          await load();
+        });
+      },
+    },
+      field('Nom i cognoms', name),
+      field('Rol', role, self ? 'No pots canviar el teu propi rol.' : null),
+      h('dl', { class: 'user-facts' },
+        h('dt', {}, 'Correu'), h('dd', {}, u.email),
+        h('dt', {}, 'Estat'), h('dd', {}, USER_STATUS_LABELS[u.status]),
+        h('dt', {}, 'Darrer accés'), h('dd', {}, lastLogin(u))),
+      h('div', { class: 'card-actions' }, save, cancel));
+
+    // An action on the account: confirmed first, then the dialog closes and
+    // the list is read again.
+    const accountAction = (button, confirmation, action) => button.addEventListener('click', async () => {
+      if (confirmation && !(await confirmDialog({ ...confirmation, danger: true }))) return;
+      await run(button, async () => {
+        await action();
+        dialog.close();
+        await load();
+      });
+    });
+
+    const active = u.status === 'active';
+    const toggle = h('button', { class: `btn ${active ? 'danger' : ''}`, type: 'button', disabled: self }, active ? 'Desactiva' : 'Activa');
+    accountAction(toggle,
+      active
+        ? {
+          title: `Desactiva ${u.name}`,
+          message: `${u.name} no podrà entrar a l'aplicació fins que tornis a activar el compte. No se n'esborra res.`,
+          confirmLabel: 'Desactiva el compte',
+        }
+        : null,
+      async () => {
+        await api.patch(`/api/users/${u.id}`, { status: active ? 'disabled' : 'active' });
+        toast(active ? `S'ha desactivat el compte de ${u.name}.` : `${u.name} ja pot accedir a l'aplicació.`);
+      });
+
+    // Only for accounts that have set a password.
+    const clearPassword = u.has_password ? h('button', { class: 'btn', type: 'button' }, 'Treu la contrasenya') : null;
+    if (clearPassword) {
+      accountAction(clearPassword, {
+        title: 'Treu la contrasenya',
+        message: `${u.name} deixarà de poder entrar amb correu i contrasenya i se li tancaran les sessions obertes. Podrà continuar entrant amb el compte institucional i definir-ne una de nova.`,
+        confirmLabel: 'Treu la contrasenya',
+      }, async () => {
+        await api.del(`/api/users/${u.id}/password`);
+        toast('Contrasenya treta.');
+      });
+    }
+
+    const remove = h('button', { class: 'btn danger', type: 'button', disabled: self }, 'Elimina');
+    accountAction(remove, {
+      title: `Elimina ${u.name}`,
+      message: `S'eliminarà el compte ${u.email} i se'l traurà dels grups i projectes on és. Aquesta acció no es pot desfer. Els comptes amb activitat registrada no es poden eliminar: s'han de desactivar.`,
+      confirmLabel: 'Elimina el compte',
+    }, async () => {
+      await api.del(`/api/users/${u.id}`);
+      toast(`S'ha eliminat el compte de ${u.name}.`);
+    });
+
+    const account = h('section', { class: 'account-actions' },
+      h('h3', {}, 'Compte'),
+      self ? h('p', { class: 'muted' }, 'No pots desactivar ni eliminar el teu propi compte.') : null,
+      h('div', { class: 'card-actions' }, clearPassword, toggle, remove));
+
+    // Only the name and the role are unsaved work worth a warning on closing.
+    const dialog = modal({
+      title: `Edita ${u.name}`,
+      body: [form, account],
+      isDirty: () => name.value.trim() !== u.name || role.value !== u.role,
+    });
+    cancel.addEventListener('click', dialog.requestClose);
   }
 
   // Adds a person by email. They can sign in with the institutional account

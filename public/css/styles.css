@@ -291,6 +291,24 @@ td.actions { white-space: nowrap; text-align: right; }
 /* A select in a cell is as wide as its longest option. At width: 100% the
    column would shrink around it until the chosen value could not be read. */
 td select { width: auto; max-width: none; }
+.tag.status-off { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+
+/* Users: the dialog that edits an account. */
+.user-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: var(--fs-md); }
+.user-facts dt { color: var(--text-muted); }
+.user-facts dd { margin: 0; overflow-wrap: anywhere; }
+.account-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.account-actions h3 { margin: 0 0 4px; }
+.account-actions .card-actions { margin-top: 10px; }
+.users-table .phone-only { display: none; }
+/* On a phone the row keeps the name, the role and the button, and a state
+   other than active goes under the name; the rest is in the dialog. */
+@media (max-width: 640px) {
+  .users-table :is(th, td):nth-child(2), .users-table :is(th, td):nth-child(4), .users-table :is(th, td):nth-child(5) { display: none; }
+  .users-table :is(th, td) { padding: 10px; }
+  .users-table td:first-child { overflow-wrap: anywhere; hyphens: auto; }
+  .users-table .phone-only { display: flex; width: fit-content; margin-top: 4px; white-space: nowrap; }
+}
 td.actions .btn + .btn { margin-left: 6px; }
 .num { font-variant-numeric: tabular-nums; }
 
