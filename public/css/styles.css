@@ -234,7 +234,8 @@ button.chip.suggestion:hover { opacity: 1; }
 }
 .card + .card { margin-top: 16px; }
 .card > h2 { margin-bottom: 12px; }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.grid .card-state { margin-top: 12px; }
 .grid .card + .card { margin-top: 0; }
 .card.link-card { display: block; color: inherit; text-decoration: none; transition: box-shadow 0.15s, border-color 0.15s; }
 .card.link-card:hover { box-shadow: var(--shadow); border-color: var(--border-strong); }

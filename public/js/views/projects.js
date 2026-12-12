@@ -86,17 +86,19 @@ function projectCard(project, user) {
   return h(
     'a',
     { class: 'card link-card', href },
-    h('div', { class: 'card-title' },
-      h('h2', {}, project.name),
-      h('span', { class: 'chips' },
-        project.hidden ? h('span', { class: 'tag hidden-tag' }, 'Ocult als estudiants') : null,
-        project.status === 'archived' ? h('span', { class: 'tag' }, 'Arxivat') : null)),
+    h('div', { class: 'card-title' }, h('h2', {}, project.name)),
     h('div', { class: 'meta' },
       h('span', {}, `Curs ${project.academic_year}`),
       user.role === 'student'
         ? h('span', {}, groupLabel(project.my_group_number, project.my_group_name))
         : h('span', {}, `${project.group_count} ${project.group_count === 1 ? 'grup' : 'grups'}`),
-      h('span', {}, `${project.task_count} ${project.task_count === 1 ? 'tasca' : 'tasques'}`))
+      h('span', {}, `${project.task_count} ${project.task_count === 1 ? 'tasca' : 'tasques'}`)),
+    // The state labels go below, so the whole width of the card is for the name.
+    project.hidden || project.status === 'archived'
+      ? h('div', { class: 'chips card-state' },
+          project.hidden ? h('span', { class: 'tag hidden-tag' }, 'Ocult als estudiants') : null,
+          project.status === 'archived' ? h('span', { class: 'tag' }, 'Arxivat') : null)
+      : null
   );
 }
 
