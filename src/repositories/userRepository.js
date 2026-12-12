@@ -49,10 +49,17 @@ export async function deleteSessions(db, userId, exceptSessionId = '') {
   );
 }
 
-// In how many groups the person is a student.
-export async function groupCount(db, userId) {
-  const rows = await db.query('SELECT COUNT(*) AS n FROM group_students WHERE user_id = ?', [userId]);
-  return Number(rows[0].n);
+// The groups where the person is a student, each with its project.
+export function groupsOf(db, userId) {
+  return db.query(
+    `SELECT g.id, g.group_number, g.name, p.name AS project_name
+       FROM group_students gs
+       JOIN project_groups g ON g.id = gs.group_id
+       JOIN projects p ON p.id = g.project_id
+      WHERE gs.user_id = ?
+      ORDER BY p.name, g.group_number`,
+    [userId]
+  );
 }
 
 // Groups where the person is the only member (a group is never left empty).

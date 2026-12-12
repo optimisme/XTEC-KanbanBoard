@@ -100,9 +100,15 @@ export async function update(actor, userId, body) {
     // A student's place in a group carries tasks and badges with it, so it is
     // never left behind under another role: the groups are sorted out first.
     if (fields.role && fields.role !== user.role && user.role === 'student') {
-      const groups = await userRepo.groupCount(t, userId);
-      if (groups > 0) {
-        throw conflict(`${user.name} pertany a ${groups === 1 ? 'un grup' : `${groups} grups`}. Treu-lo dels grups abans de canviar-li el rol.`);
+      const groups = await userRepo.groupsOf(t, userId);
+      if (groups.length > 0) {
+        // The message names every group and its project, so the administrator
+        // knows where to go to sort it out.
+        const names = groups.map((g) => `${g.name ? `Grup ${g.group_number}: ${g.name}` : `Grup ${g.group_number}`} de «${g.project_name}»`);
+        const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} i ${names.at(-1)}`;
+        throw conflict(groups.length === 1
+          ? `${user.name} pertany al ${list}. Treu-lo d'aquest grup abans de canviar-li el rol.`
+          : `${user.name} pertany a ${groups.length} grups: ${list}. Treu-lo d'aquests grups abans de canviar-li el rol.`);
       }
     }
     await userRepo.update(t, userId, fields);

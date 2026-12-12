@@ -371,6 +371,8 @@ test('board cards carry their number in the project order, whatever their state'
 test('a student in a group keeps the student role until the group lets go', async () => {
   const inGroup = await s.admin.patch(`/api/users/${s.users.s2.id}`, { role: 'teacher' });
   assert.equal(inGroup.status, 409);
+  // The message says which group of which project is in the way.
+  assert.match(inGroup.body.error.message, /pertany al Grup \d+(: [^«]+)? de «[^»]+»\./);
   assert.equal((await s.admin.patch(`/api/users/${s.users.s4.id}`, { role: 'teacher' })).status, 200);
 });
 
