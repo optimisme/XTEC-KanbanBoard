@@ -111,14 +111,16 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
 
   function descriptionTab() {
     append(content,
+      // Above the text and at the right end, like the main action of the
+      // other tabs: a long description does not push it out of sight.
+      writable
+        ? h('div', { class: 'toolbar end' },
+            h('button', { class: 'btn primary', type: 'button', onClick: () => openDescriptionEditor({ projectId: project.id, onSaved: reload }).catch(showError) },
+              project.description_html ? 'Edita la descripció' : 'Afegeix una descripció'))
+        : null,
       project.description_html
         ? h('div', { class: 'card markdown', html: project.description_html })
-        : h('div', { class: 'empty' }, 'Aquest projecte encara no té descripció.'),
-      writable
-        ? h('div', { class: 'card-actions' },
-            h('button', { class: 'btn', type: 'button', onClick: () => openDescriptionEditor({ projectId: project.id, onSaved: reload }).catch(showError) },
-              project.description_html ? 'Edita la descripció' : 'Afegeix una descripció'))
-        : null);
+        : h('div', { class: 'empty' }, 'Aquest projecte encara no té descripció.'));
   }
 
   // ---- Groups ----------------------------------------------------------------
