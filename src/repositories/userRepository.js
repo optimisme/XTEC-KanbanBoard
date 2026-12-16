@@ -5,6 +5,14 @@ export async function findById(db, id) {
   return rows[0] || null;
 }
 
+// Locks the row until the transaction ends and reads its latest committed
+// values. Signing in and changing an email both take this lock, so neither
+// works on an account the other is halfway through changing.
+export async function findByIdForUpdate(db, id) {
+  const rows = await db.query(`SELECT ${COLUMNS} FROM users WHERE id = ? FOR UPDATE`, [id]);
+  return rows[0] || null;
+}
+
 export async function findByIdentity(db, issuer, subject) {
   const rows = await db.query(
     `SELECT ${COLUMNS} FROM users WHERE oidc_issuer = ? AND oidc_subject = ?`,
@@ -33,6 +41,13 @@ export async function create(db, { issuer, subject, email, name, role, status })
 
 export async function bindIdentity(db, id, issuer, subject) {
   await db.query('UPDATE users SET oidc_issuer = ?, oidc_subject = ? WHERE id = ?', [issuer, subject, id]);
+}
+
+// Changes the email and forgets the institutional identity bound to the old
+// one, always together. The account is then like one created in advance: the
+// next verified sign-in with the new email binds it again.
+export async function changeEmail(db, id, email) {
+  await db.query('UPDATE users SET email = ?, oidc_issuer = NULL, oidc_subject = NULL WHERE id = ?', [email, id]);
 }
 
 export async function setPasswordHash(db, id, passwordHash) {

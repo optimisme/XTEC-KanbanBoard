@@ -107,12 +107,16 @@ export async function renderUsers(view, params, { user: me }) {
   }
 
   // Everything that can be changed in an account, in one dialog: the row of
-  // the table only shows it. The name and the role are saved together with
-  // "Desa"; the actions below act at once, each after a confirmation.
+  // the table only shows it. The name, the email and the role are saved together
+  // with "Desa"; the actions below act at once, each after a confirmation.
   function openEditUser(u) {
     const self = u.id === me.id;
     const name = h('input', { type: 'text', maxlength: '200', required: true, autocomplete: 'off' });
     name.value = u.name;
+    const email = h('input', { type: 'email', maxlength: '255', required: true, autocomplete: 'off' });
+    email.value = u.email;
+    email.disabled = self || !u.can_change_email;
+    const newEmail = () => email.value.trim().toLowerCase();
     const role = roleSelect(u.role, 'Rol');
     role.disabled = self;
     const save = h('button', { class: 'btn primary', type: 'submit' }, 'Desa');
@@ -123,6 +127,7 @@ export async function renderUsers(view, params, { user: me }) {
         event.preventDefault();
         const changes = {};
         if (name.value.trim() !== u.name) changes.name = name.value.trim();
+        if (newEmail() !== u.email) changes.email = newEmail();
         if (role.value !== u.role) changes.role = role.value;
         if (Object.keys(changes).length === 0) { dialog.close(); return; }
         if (changes.role === 'admin') {
@@ -130,6 +135,21 @@ export async function renderUsers(view, params, { user: me }) {
             title: "Dona permisos d'administració",
             message: `${u.name} podrà gestionar tots els usuaris i tots els projectes.`,
             confirmLabel: 'Fes-lo administrador/a',
+            danger: true,
+          });
+          if (!ok) return;
+        }
+        if (changes.email) {
+          const ok = await confirmDialog({
+            title: `Canvia el correu de ${u.name}`,
+            message: h('span', {},
+              'Correu actual: ', h('strong', {}, u.email), h('br', {}),
+              'Correu nou: ', h('strong', {}, changes.email), h('br', {}), h('br', {}),
+              u.last_login_at
+                ? "Se li tancaran les sessions obertes i haurà d'entrar amb el correu nou. Conservarà els grups, les tasques i l'historial."
+                : "Haurà d'entrar amb el correu nou.",
+              ' Comprova que sigui correcte: qui tingui aquest correu podrà entrar en aquest compte.'),
+            confirmLabel: 'Canvia el correu',
             danger: true,
           });
           if (!ok) return;
@@ -145,9 +165,11 @@ export async function renderUsers(view, params, { user: me }) {
       },
     },
       field('Nom i cognoms', name),
+      field('Correu institucional', email, self
+        ? 'No pots canviar el teu propi correu.'
+        : u.can_change_email ? null : "El correu d'aquest compte el defineix la configuració del servidor."),
       field('Rol', role, self ? 'No pots canviar el teu propi rol.' : null),
       h('dl', { class: 'user-facts' },
-        h('dt', {}, 'Correu'), h('dd', {}, u.email),
         h('dt', {}, 'Estat'), h('dd', {}, USER_STATUS_LABELS[u.status]),
         h('dt', {}, 'Darrer accés'), h('dd', {}, lastLogin(u))),
       h('div', { class: 'card-actions' }, save, cancel));
@@ -206,11 +228,11 @@ export async function renderUsers(view, params, { user: me }) {
       self ? h('p', { class: 'muted' }, 'No pots desactivar ni eliminar el teu propi compte.') : null,
       h('div', { class: 'card-actions' }, clearPassword, toggle, remove));
 
-    // Only the name and the role are unsaved work worth a warning on closing.
+    // Only the name, the email and the role are unsaved work worth a warning on closing.
     const dialog = modal({
       title: `Edita ${u.name}`,
       body: [form, account],
-      isDirty: () => name.value.trim() !== u.name || role.value !== u.role,
+      isDirty: () => name.value.trim() !== u.name || newEmail() !== u.email || role.value !== u.role,
     });
     cancel.addEventListener('click', dialog.requestClose);
   }

@@ -21,6 +21,7 @@ function present(user) {
     role: user.role,
     status: user.status,
     has_password: Boolean(user.password_hash),
+    can_change_email: !isLocalAdmin(user),
     last_login_at: user.last_login_at,
     created_at: user.created_at,
     updated_at: user.updated_at,
@@ -82,16 +83,20 @@ export async function list(query) {
   return (await userRepo.list(db, { status, role })).map(present);
 }
 
-// Role and status changes by an administrator (approve, reject, enable, disable).
+// Changes by an administrator: name, role, status (approve, reject, enable,
+// disable) and email. A new email releases the institutional identity bound to
+// the account and ends its sessions, all in the same transaction: the person
+// comes in again with the new email and finds the same account.
 export async function update(actor, userId, body) {
   const fields = {};
   if (body.role !== undefined) fields.role = v.oneOf(body.role, 'rol', ROLES);
   if (body.status !== undefined) fields.status = v.oneOf(body.status, 'estat', STATUSES);
   if (body.name !== undefined) fields.name = v.text(body.name, 'nom', { max: 200 });
-  if (Object.keys(fields).length === 0) throw badRequest('No hi ha cap canvi a aplicar.');
+  const email = body.email !== undefined ? v.email(body.email) : undefined;
+  if (Object.keys(fields).length === 0 && email === undefined) throw badRequest('No hi ha cap canvi a aplicar.');
 
   return db.tx(async (t) => {
-    const user = await userRepo.findById(t, userId);
+    const user = await userRepo.findByIdForUpdate(t, userId);
     if (!user) throw notFound("No s'ha trobat l'usuari.");
     if (user.id === actor.id && (fields.role || fields.status)) {
       // Prevents an administrator from locking themselves out.
@@ -111,9 +116,27 @@ export async function update(actor, userId, body) {
           : `${user.name} pertany a ${groups.length} grups: ${list}. Treu-lo d'aquests grups abans de canviar-li el rol.`);
       }
     }
+    // The same email again is no change: the identity stays bound.
+    if (email !== undefined && email !== user.email) await changeEmail(t, actor, user, email);
     await userRepo.update(t, userId, fields);
     return present(await userRepo.findById(t, userId));
   });
+}
+
+async function changeEmail(t, actor, user, email) {
+  if (isLocalAdmin(user)) throw conflict("El correu d'aquest compte el defineix la configuració del servidor.");
+  // A mistyped address would lock the administrator out.
+  if (user.id === actor.id) throw conflict('No pots canviar el teu propi correu.');
+  assertInstitutionalEmail(email);
+  try {
+    await userRepo.changeEmail(t, user.id, email);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      throw conflict(`Ja existeix un altre compte amb el correu ${email}. Si és un duplicat de la mateixa persona, elimina'l abans de fer el canvi.`);
+    }
+    throw err;
+  }
+  await userRepo.deleteSessions(t, user.id);
 }
 
 export async function updateOwnProfile(actor, body) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import request from 'supertest';
 import { identityFromClaims } from '../src/auth/oidc.js';
+import * as userRepo from '../src/repositories/userRepository.js';
 import { loginWithIdentity } from '../src/services/authService.js';
 import { createUser, db, login, setup, teardown } from './helpers.js';
 
@@ -334,6 +335,157 @@ test('users added in advance by email sign in without approval', async () => {
     loginWithIdentity({ issuer: 'https://accounts.google.com', subject: 's2', email: 'other.person@xtec.cat', emailVerified: false, name: 'X' }),
     { code: 'email_not_verified' }
   );
+});
+
+// ---- An administrator changes somebody's email ------------------------------
+
+const google = (subject, email) => loginWithIdentity({
+  issuer: 'https://accounts.google.com', subject, email, emailVerified: true, name: 'Name From Google',
+});
+const userRow = (id) => userRepo.findById(db, id);
+const addStudent = async (admin, email) => (await admin.post('/api/users', { name: 'Mail Change', email, role: 'student' })).body;
+
+test('changing the email of an account that never signed in', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await addStudent(admin, 'mc.typo@xtec.cat');
+  const changed = await admin.patch(`/api/users/${user.id}`, { email: ' MC.Fixed@xtec.cat ', name: 'Mail Fixed' });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.email, 'mc.fixed@xtec.cat');
+  assert.equal(changed.body.name, 'Mail Fixed');
+  const entered = await google('mc-typo', 'mc.fixed@xtec.cat');
+  assert.equal(entered.id, user.id);
+  assert.equal(entered.status, 'active');
+});
+
+test('changing the email of a bound account: the new Google account gets in, the old one does not', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await addStudent(admin, 'mc.old@xtec.cat');
+  await google('mc-old', 'mc.old@xtec.cat');
+  assert.equal((await admin.patch(`/api/users/${user.id}`, { email: 'mc.new@xtec.cat' })).status, 200);
+  const released = await userRow(user.id);
+  assert.equal(released.oidc_issuer, null);
+  assert.equal(released.oidc_subject, null);
+
+  // The old Google account is now a stranger: a separate, pending account.
+  const stranger = await google('mc-old', 'mc.old@xtec.cat');
+  assert.notEqual(stranger.id, user.id);
+  assert.equal(stranger.status, 'pending');
+  // The new one finds the same account, and stays bound to it.
+  assert.equal((await google('mc-new', 'mc.new@xtec.cat')).id, user.id);
+  assert.equal((await google('mc-new', 'mc.new@xtec.cat')).id, user.id);
+  await assert.rejects(google('mc-third', 'mc.new@xtec.cat'), { code: 'identity_conflict' });
+});
+
+test('changing the email when the same Google account was renamed', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await addStudent(admin, 'mc.before@xtec.cat');
+  await google('mc-renamed', 'mc.before@xtec.cat');
+  // Renamed at Google first: still recognised by its identity.
+  assert.equal((await google('mc-renamed', 'mc.after@xtec.cat')).id, user.id);
+  assert.equal((await admin.patch(`/api/users/${user.id}`, { email: 'mc.after@xtec.cat' })).status, 200);
+  const entered = await google('mc-renamed', 'mc.after@xtec.cat');
+  assert.equal(entered.id, user.id);
+  assert.equal(entered.oidc_subject, 'mc-renamed');
+});
+
+test('a rejected email change leaves the account, its identity and its sessions as they were', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await createUser({ email: 'mc.keep@xtec.cat', name: 'Mail Keep' });
+  await createUser({ email: 'mc.taken@xtec.cat' });
+  const student = await login('mc.keep@xtec.cat');
+  const before = await userRow(user.id);
+  const attempt = async (body) => (await admin.patch(`/api/users/${user.id}`, body)).status;
+
+  assert.equal(await attempt({ email: 'mc.taken@xtec.cat', name: 'Not Saved' }), 409);
+  assert.equal(await attempt({ email: 'someone@gmail.com' }), 400);
+  assert.equal(await attempt({ email: 'not-an-email' }), 400);
+  assert.equal(await attempt({ email: '' }), 400);
+  assert.equal((await student.patch(`/api/users/${user.id}`, { email: 'mc.mine@xtec.cat' })).status, 403);
+  assert.deepEqual(await userRow(user.id), before);
+  assert.equal((await student.get('/api/projects')).status, 200);
+
+  // The same email in other letter case is no change either.
+  assert.equal(await attempt({ email: 'MC.Keep@xtec.cat', name: 'Renamed' }), 200);
+  const renamed = await userRow(user.id);
+  assert.equal(renamed.name, 'Renamed');
+  assert.equal(renamed.oidc_subject, before.oidc_subject);
+  assert.equal((await student.get('/api/projects')).status, 200);
+});
+
+test('a failure halfway through an email change undoes all of it', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await createUser({ email: 'mc.atomic@xtec.cat' });
+  const student = await login('mc.atomic@xtec.cat');
+  const before = await userRow(user.id);
+  // Ending the sessions is the last step: here the database refuses it.
+  await db.query(`CREATE TRIGGER mc_refuse BEFORE DELETE ON sessions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused'`);
+  try {
+    assert.equal((await admin.patch(`/api/users/${user.id}`, { email: 'mc.half@xtec.cat' })).status, 500);
+  } finally {
+    await db.query('DROP TRIGGER mc_refuse');
+  }
+  assert.deepEqual(await userRow(user.id), before);
+  assert.equal((await student.get('/api/projects')).status, 200);
+});
+
+test('an email change ends the sessions and keeps the password', async () => {
+  const admin = await login('admin@xtec.cat');
+  const user = await createUser({ email: 'mc.session@xtec.cat' });
+  const student = await login('mc.session@xtec.cat');
+  const password = 'a long enough password';
+  assert.equal((await student.put('/api/profile/password', { new_password: password })).status, 200);
+  assert.equal((await admin.patch(`/api/users/${user.id}`, { email: 'mc.session2@xtec.cat' })).status, 200);
+
+  assert.equal((await student.get('/api/projects')).status, 401);
+  assert.equal((await admin.get('/api/projects')).status, 200);
+  assert.equal((await passwordAttempt({ username: 'mc.session@xtec.cat', password })).res.status, 401);
+  const entered = await passwordAttempt({ username: 'mc.session2@xtec.cat', password });
+  assert.equal(entered.res.status, 200);
+  assert.equal(entered.res.body.user.id, user.id);
+});
+
+test('administrators cannot change their own email or the one of the .env administrator', async () => {
+  const admin = await login('admin@xtec.cat');
+  const users = (await admin.get('/api/users')).body;
+  const self = users.find((u) => u.email === 'admin@xtec.cat');
+  const local = users.find((u) => u.email === 'admin@local.invalid');
+  assert.equal(self.can_change_email, true);
+  assert.equal(local.can_change_email, false);
+  assert.equal((await admin.patch(`/api/users/${self.id}`, { email: 'mc.self@xtec.cat' })).status, 409);
+  assert.equal((await admin.patch(`/api/users/${local.id}`, { email: 'mc.local@xtec.cat' })).status, 409);
+  assert.equal((await userRow(local.id)).oidc_issuer, 'local-admin');
+});
+
+// Signs in while another transaction holds the account and changes its email.
+async function signInDuringChange(userId, newEmail, signIn) {
+  let entering;
+  await db.tx(async (t) => {
+    await userRepo.findByIdForUpdate(t, userId);
+    let finished = false;
+    entering = signIn().finally(() => { finished = true; });
+    entering.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(finished, false, 'signing in waits for the change to end');
+    await userRepo.changeEmail(t, userId, newEmail);
+  });
+  return entering;
+}
+
+test('signing in during an email change never binds the old Google account', async () => {
+  const admin = await login('admin@xtec.cat');
+  // First sign-in ever, and a sign-in of an account that is already bound.
+  for (const bound of [false, true]) {
+    const [oldEmail, newEmail, subject] = [`mc.race${bound}@xtec.cat`, `mc.raced${bound}@xtec.cat`, `mc-race-${bound}`];
+    const user = await addStudent(admin, oldEmail);
+    if (bound) await google(subject, oldEmail);
+    const entered = await signInDuringChange(user.id, newEmail, () => google(subject, oldEmail));
+    assert.notEqual(entered.id, user.id);
+    assert.equal(entered.status, 'pending');
+    const changed = await userRow(user.id);
+    assert.equal(changed.email, newEmail);
+    assert.equal(changed.oidc_subject, null);
+    assert.equal((await google(`${subject}-new`, newEmail)).id, user.id);
+  }
 });
 
 test('frontend files are served under fingerprinted, long-cached URLs', async () => {

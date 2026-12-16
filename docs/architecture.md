@@ -135,8 +135,13 @@ group completes a task, the current version number is stored with it.
 
 - OpenID Connect authorization code flow with PKCE, `state` and `nonce`
   (`openid-client`). The ID token is validated by the server.
-- Identity is the pair (issuer, subject). The verified email only decides
-  whether the account may register (institutional domain).
+- Identity is the pair (issuer, subject). The verified email decides whether
+  the account may register (institutional domain) and binds the identity to an
+  account that has none yet.
+- When an administrator changes an email, the bound identity is released and
+  the person's sessions are deleted in the same transaction; the next verified
+  sign-in with the new email binds the account again. Signing in and changing
+  an email lock the user row and check it again, so they cannot interleave.
 - New accounts are `pending`; only `active` accounts pass `requireActive`.
   The user is re-read from the database on every request, so disabling an
   account takes effect immediately.

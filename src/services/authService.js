@@ -20,15 +20,25 @@ export async function loginWithIdentity({ issuer, subject, email, emailVerified,
   const isInitialAdmin = Boolean(config.initialAdminEmail) && cleanEmail === config.initialAdminEmail;
 
   return db.tx(async (t) => {
+    // Each account found is locked and checked again: an administrator may be
+    // changing its email, which also releases the identity bound to it.
     let user = await userRepo.findByIdentity(t, issuer, subject);
+    if (user) {
+      user = await userRepo.findByIdForUpdate(t, user.id);
+      if (user && (user.oidc_issuer !== issuer || user.oidc_subject !== subject)) user = null;
+    }
     if (!user) {
-      const byEmail = await userRepo.findByEmail(t, cleanEmail);
+      let byEmail = await userRepo.findByEmail(t, cleanEmail);
+      if (byEmail) {
+        byEmail = await userRepo.findByIdForUpdate(t, byEmail.id);
+        if (byEmail && byEmail.email !== cleanEmail) byEmail = null;
+      }
       if (byEmail && byEmail.oidc_subject) {
         // The email is already bound to a different identity.
         throw new HttpError(409, 'identity_conflict', 'Aquest correu ja està associat a una altra identitat.');
       }
       if (byEmail) {
-        // Account created in advance (create-admin script): bind it now.
+        // Account created in advance, or whose email was changed: bind it now.
         await userRepo.bindIdentity(t, byEmail.id, issuer, subject);
         user = byEmail;
       } else {

@@ -338,11 +338,23 @@ progrés, comentaris i historial (els comptes d'usuari es conserven).
   d'*Usuaris → Afegeix un usuari*, amb nom, correu i rol.
 - Qui entra sense haver estat afegit abans queda **pendent d'aprovació**.
 
+### Canviar el correu d'una persona
+
+L'administració pot corregir el correu d'un compte des d'*Usuaris → Edita*. El
+compte conserva els grups, les tasques i l'historial, se li tanquen les
+sessions obertes i la persona ha d'entrar amb el correu nou. Si en té,
+la contrasenya es manté.
+
+- Si la institució ha de reanomenar el compte de Google, **primer** cal fer-ho
+  a Google i després aquí.
+- Qui torni a entrar amb el correu antic crearà un compte nou, pendent
+  d'aprovació. Si el correu nou ja té un compte duplicat, cal eliminar-lo abans.
+
 ## Rols i permisos
 
 | Acció | Administració | Professorat (del projecte) | Alumnat (del grup) |
 |---|:-:|:-:|:-:|
-| Gestionar usuaris (rols, aprovacions, desactivar i eliminar comptes) | ✔ | | |
+| Gestionar usuaris (correus, rols, aprovacions, desactivar i eliminar comptes) | ✔ | | |
 | Esborrar definitivament un projecte arxivat | ✔ | | |
 | Crear projectes | | ✔ | |
 | Editar, arxivar i duplicar un projecte | ✔ | ✔ | |
