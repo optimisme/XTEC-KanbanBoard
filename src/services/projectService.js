@@ -13,7 +13,8 @@ import { assertInstitutionalEmail } from './userService.js';
 function parseProject(body) {
   return {
     name: v.text(body.name, 'nom', { max: 200 }),
-    description: v.text(body.description, 'descripció', { max: 100000, required: false }),
+    // Absent keeps the one there is: it has its own editor (setDescription).
+    description: body.description === undefined ? undefined : parseDescription(body.description),
     academicYear: v.academicYear(body.academic_year),
     // Switches, each absent (keep as it is) or a boolean: whether students
     // see the badges page, whether they see the statistics page, and whether
@@ -23,6 +24,8 @@ function parseProject(body) {
     hidden: flag(body.hidden, 'ocult'),
   };
 }
+
+const parseDescription = (value) => v.text(value, 'descripció', { max: 100000, required: false });
 
 function flag(value, field) {
   if (value === undefined) return undefined;
@@ -88,6 +91,28 @@ export async function get(user, projectId, executor = db) {
 export async function description(user, projectId) {
   const { project } = await projectAccess(db, user, projectId);
   return { id: project.id, name: project.name, description_html: renderMarkdown(project.description) };
+}
+
+// The description is saved on its own, so that editing it and changing the
+// settings of the project never overwrite each other.
+export async function setDescription(user, projectId, body) {
+  await managerAccess(db, user, projectId);
+  // A request without the text is a mistake, not an empty description.
+  if (body.description === undefined) throw badRequest('Cal indicar la descripció.');
+  const text = parseDescription(body.description);
+  await db.tx(async (t) => {
+    const project = await projectRepo.lock(t, projectId);
+    if (!project) throw notFound("No s'ha trobat el projecte.");
+    assertWritable(project);
+    await projectRepo.setDescription(t, projectId, text);
+  });
+  return description(user, projectId);
+}
+
+// How a description will look once saved, without saving it.
+export async function previewDescription(user, projectId, body) {
+  await managerAccess(db, user, projectId);
+  return { description_html: renderMarkdown(parseDescription(body.description)) };
 }
 
 // Administrators and teachers create projects. A teacher who creates one is

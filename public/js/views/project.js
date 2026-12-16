@@ -9,6 +9,7 @@ import {
 } from '../ui.js';
 import { emailSuggestions } from '../people.js';
 import { academicYearSelect, openProjectForm } from './projects.js';
+import { openDescriptionEditor } from './descriptionEditor.js';
 import { openDefinition, openImport, openTaskEditor } from './taskEditor.js';
 import { liveRanking, renderStudentRanking } from './ranking.js';
 import { renderStudentStats } from './stats.js';
@@ -115,7 +116,7 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
         : h('div', { class: 'empty' }, 'Aquest projecte encara no té descripció.'),
       writable
         ? h('div', { class: 'card-actions' },
-            h('button', { class: 'btn', type: 'button', onClick: () => openProjectForm({ project, onSaved: reload }) },
+            h('button', { class: 'btn', type: 'button', onClick: () => openDescriptionEditor({ projectId: project.id, onSaved: reload }).catch(showError) },
               project.description_html ? 'Edita la descripció' : 'Afegeix una descripció'))
         : null);
   }
@@ -860,15 +861,13 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
       const name = h('input', { type: 'text', maxlength: '200', required: true, value: project.name });
       // The copy is proposed for the year after the original.
       const year = academicYearSelect(`${start + 1}-${start + 2}`);
-      const description = h('textarea', { rows: '3' });
-      description.value = project.description || '';
       const save = h('button', { class: 'btn primary', type: 'submit' }, 'Duplica');
       const form = h('form', {
         onSubmit: (event) => {
           event.preventDefault();
           run(save, async () => {
             const copy = await api.post(`/api/projects/${project.id}/duplicate`, {
-              name: name.value, academic_year: year.value, description: description.value,
+              name: name.value, academic_year: year.value,
             });
             dialog.close();
             toast('Projecte duplicat.');
@@ -876,10 +875,9 @@ export async function renderProject(view, [projectId, tabParam], ctx) {
           });
         },
       },
-        h('div', { class: 'notice' }, 'Es copien les etiquetes, les tasques compartides i el seu ordre. No es copien el professorat, els grups, l\'alumnat ni cap progrés.'),
+        h('div', { class: 'notice' }, 'Es copien la descripció, les etiquetes, les tasques compartides i el seu ordre. No es copien el professorat, els grups, l\'alumnat ni cap progrés.'),
         field('Nom del projecte nou', name),
         field('Curs acadèmic', year),
-        field('Descripció', description),
         h('div', { class: 'card-actions' }, save));
       const dialog = modal({ title: 'Duplica el projecte', body: form });
     }

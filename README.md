@@ -311,10 +311,16 @@ mateix format (*Baixa les tasques en Markdown*), per tornar-les a importar en
 un altre projecte, i la llista de grups amb el nom i el correu de cada alumne
 (*Baixa els grups en Markdown*, a la pestanya *Grups*).
 
+### Descripció del projecte
+
+S'edita a la pestanya *Descripció*, en un quadre propi que admet Markdown i
+permet previsualitzar el resultat abans de desar. El nom, el curs i la
+visibilitat es canvien a *Configuració → Edita el projecte*.
+
 ### Duplicar un projecte
 
 Des de *Configuració* es pot duplicar un projecte per a un altre curs. La
-còpia rep el nom i la descripció (editables), les etiquetes i les tasques amb
+còpia rep el nom (editable), la descripció, les etiquetes i les tasques amb
 el seu ordre. **No** rep professorat, grups, alumnat, repositoris, estats,
 responsables, comentaris, bloquejos ni historial.
 

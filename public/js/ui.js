@@ -231,7 +231,7 @@ const focusables = (el) => [...el.querySelectorAll(FOCUSABLE)].filter((node) => 
 // (until `clean()` is called, after saving). `close()` itself never asks.
 // `returnFocus()` gives the element to focus afterwards when the one that had
 // the focus before is no longer on the page.
-export function modal({ title, body, footer, wide = false, fit = false, onClose, isDirty, returnFocus }) {
+export function modal({ title, body, footer, wide = false, fit = false, tall = false, onClose, isDirty, returnFocus }) {
   const previousFocus = document.activeElement;
   const titleId = `modal-title-${Date.now()}-${openModals.length}`;
   const closeButton = h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': 'Tanca' }, icon('close'));
@@ -240,7 +240,7 @@ export function modal({ title, body, footer, wide = false, fit = false, onClose,
   const footerEl = h('div', { class: 'modal-footer' }, footer || []);
   const dialog = h(
     'div',
-    { class: `modal ${wide ? 'wide' : ''} ${fit ? 'fit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' },
+    { class: `modal ${wide ? 'wide' : ''} ${fit ? 'fit' : ''} ${tall ? 'tall' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' },
     h('div', { class: 'modal-header' }, titleEl, closeButton),
     bodyEl,
     footer ? footerEl : null

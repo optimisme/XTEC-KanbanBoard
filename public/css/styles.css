@@ -654,6 +654,12 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
 .detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 /* The dialog never grows beyond the window: the active tab scrolls instead. */
 .modal.fit { max-height: calc(100vh - 10vh); }
+/* As tall as it can be from the start, for writing long texts. */
+.modal.tall { height: calc(100vh - 10vh); }
+.modal.tall .modal-body > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.modal.tall .tab-panel[hidden] { display: none; }
+.modal.tall textarea { flex: 1 1 auto; min-height: 120px; resize: none; }
+.modal.tall .hint { flex: none; }
 .modal.fit .modal-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .task-detail { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .detail-layout { display: flex; gap: 24px; flex: 1 1 auto; min-height: 0; }
@@ -744,6 +750,8 @@ body.reordering { cursor: grabbing; user-select: none; -webkit-user-select: none
   .group-row .card-actions { flex-wrap: wrap; }
   .detail-side { flex: none; overflow: visible; }
   .modal.fit { max-height: none; }
+  .modal.tall { height: auto; }
+  .modal.tall textarea { min-height: 50vh; }
   .tab-scroll { overflow: visible; }
   /* The comments are the exception: there the thread scrolls in a box no
      taller than the screen has room for, so the newest comment and the box

@@ -934,3 +934,57 @@ test('a project description holds as much text as a task description, and lists 
 
   assert.equal((await teacher.put(`/api/projects/${s.project.id}`, { ...body, description: before.description || '' })).status, 200);
 });
+
+test('a project description is edited on its own, apart from the settings', async () => {
+  const url = `/api/projects/${s.project.id}`;
+  const before = (await teacher.get(url)).body;
+  const settings = { name: before.name, academic_year: before.academic_year };
+  const current = async () => (await teacher.get(url)).body.description;
+
+  const saved = await teacher.put(`${url}/description`, { description: '# Goals\n\n**Build** it' });
+  assert.equal(saved.status, 200);
+  assert.match(saved.body.description_html, /<strong>Build<\/strong>/);
+  // Saving the settings without a description keeps it, and the other way round.
+  assert.equal((await teacher.put(url, { ...settings, name: 'Renamed' })).status, 200);
+  assert.equal(await current(), '# Goals\n\n**Build** it');
+  assert.equal((await teacher.put(`${url}/description`, { description: 'Second' })).status, 200);
+  const after = (await teacher.get(url)).body;
+  assert.deepEqual(
+    [after.name, after.description, after.hidden, after.ranking_visible, after.stats_visible],
+    ['Renamed', 'Second', before.hidden, before.ranking_visible, before.stats_visible]);
+
+  // A copy inherits it without being asked for it.
+  const copy = await teacher.post(`${url}/duplicate`, { name: 'Copy', academic_year: '2028-2029' });
+  assert.equal(copy.body.description, 'Second');
+
+  // A missing text is refused; an empty one clears the description.
+  assert.equal((await teacher.put(`${url}/description`, {})).status, 400);
+  assert.equal((await teacher.put(`${url}/description`, { description: 'x'.repeat(100001) })).status, 400);
+  assert.equal((await otherTeacher.put(`${url}/description`, { description: 'No' })).status, 403);
+  assert.equal((await student1.put(`${url}/description`, { description: 'No' })).status, 403);
+  assert.equal(await current(), 'Second');
+  assert.equal((await teacher.put(`${url}/description`, { description: '' })).status, 200);
+  assert.equal(await current(), null);
+
+  // Archived projects are read-only.
+  await teacher.post(`${url}/archive`);
+  assert.equal((await teacher.put(`${url}/description`, { description: 'No' })).status, 409);
+  await teacher.post(`${url}/unarchive`);
+  await teacher.put(url, { ...settings, description: before.description || '' });
+});
+
+test('the preview of a description is what saving it would show, and saves nothing', async () => {
+  const url = `/api/projects/${s.project.id}`;
+  const before = (await teacher.get(url)).body;
+  const description = '  ## Title\n\n- one\n- two\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))';
+  const preview = await teacher.post(`${url}/description/preview`, { description });
+  assert.equal(preview.status, 200);
+  assert.match(preview.body.description_html, /<li>one<\/li>/);
+  assert.doesNotMatch(preview.body.description_html, /<script|href="javascript:/);
+  assert.equal((await teacher.get(url)).body.description, before.description);
+  assert.equal((await student1.post(`${url}/description/preview`, { description })).status, 403);
+
+  const saved = await teacher.put(`${url}/description`, { description });
+  assert.equal(saved.body.description_html, preview.body.description_html);
+  await teacher.put(`${url}/description`, { description: before.description || '' });
+});

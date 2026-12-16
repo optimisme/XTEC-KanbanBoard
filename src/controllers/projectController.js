@@ -34,6 +34,14 @@ export async function description(req, res) {
   res.json(await projectService.description(req.user, projectId(req)));
 }
 
+export async function setDescription(req, res) {
+  res.json(await projectService.setDescription(req.user, projectId(req), req.body));
+}
+
+export async function previewDescription(req, res) {
+  res.json(await projectService.previewDescription(req.user, projectId(req), req.body));
+}
+
 export async function create(req, res) {
   res.status(201).json(await projectService.create(req.user, req.body));
 }

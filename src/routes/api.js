@@ -53,6 +53,8 @@ router.get('/projects', projects.list);
 router.post('/projects', quiet, projects.create);
 router.get('/projects/:projectId', projects.get);
 router.get('/projects/:projectId/description', projects.description);
+router.put('/projects/:projectId/description', projects.setDescription);
+router.post('/projects/:projectId/description/preview', quiet, projects.previewDescription);
 router.put('/projects/:projectId', projects.update);
 router.delete('/projects/:projectId', projects.remove);
 router.post('/projects/:projectId/archive', projects.archive);

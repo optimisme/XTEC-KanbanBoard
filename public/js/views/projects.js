@@ -32,8 +32,6 @@ export function academicYearSelect(selected = null) {
 export function openProjectForm({ project = null, onSaved }) {
   const name = h('input', { type: 'text', maxlength: '200', required: true, value: project ? project.name : '' });
   const year = academicYearSelect(project ? project.academic_year : null);
-  const description = h('textarea', { rows: '4' });
-  description.value = project ? project.description || '' : '';
   // A new project starts hidden, so students do not see it half prepared.
   let hidden = project ? project.hidden : true;
   const hide = toggleSwitch("Oculta el projecte a l'alumnat", hidden, (on) => { hidden = on; });
@@ -54,7 +52,6 @@ export function openProjectForm({ project = null, onSaved }) {
           const body = {
             name: name.value,
             academic_year: year.value,
-            description: description.value,
             ranking_visible: rankingVisible,
             stats_visible: statsVisible,
             hidden,
@@ -69,7 +66,6 @@ export function openProjectForm({ project = null, onSaved }) {
     },
     field('Nom', name),
     field('Curs acadèmic', year),
-    field('Descripció (opcional, admet Markdown)', description),
     h('div', { class: 'field' }, hide,
       h('div', { class: 'hint' }, "Mentre està ocult, l'alumnat no veu el projecte ni hi pot entrar. Desactiva-ho quan les tasques i els grups estiguin a punt.")),
     h('div', { class: 'field' }, ranking,

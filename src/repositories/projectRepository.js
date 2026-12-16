@@ -52,12 +52,16 @@ export async function create(db, { name, description, academicYear, rankingVisib
 export async function update(db, id, { name, description, academicYear, rankingVisible, statsVisible, hidden }) {
   const flag = (value) => (value === undefined ? null : value ? 1 : 0);
   await db.query(
-    `UPDATE projects SET name = ?, description = ?, academic_year = ?,
+    `UPDATE projects SET name = ?, description = IF(?, ?, description), academic_year = ?,
             ranking_visible = COALESCE(?, ranking_visible), stats_visible = COALESCE(?, stats_visible),
             hidden = COALESCE(?, hidden)
       WHERE id = ?`,
-    [name, description || null, academicYear, flag(rankingVisible), flag(statsVisible), flag(hidden), id]
+    [name, description !== undefined, description || null, academicYear, flag(rankingVisible), flag(statsVisible), flag(hidden), id]
   );
+}
+
+export async function setDescription(db, id, description) {
+  await db.query('UPDATE projects SET description = ? WHERE id = ?', [description || null, id]);
 }
 
 // Permanently removes a project and everything that belongs to it, children
